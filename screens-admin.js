@@ -103,7 +103,7 @@ reg('about', {
   title: 'حول التطبيق',
   render(m) {
     m.innerHTML = `<div class="card about"><div class="abig">🎓</div><h2>${esc(CFG.APP_NAME)}</h2><p>الإصدار ${esc(CFG.VERSION)}</p><p>نظام متابعة الطلبة في المدارس الابتدائية والمتوسطة والإعدادية: الحضور والغياب، الدرجات والشهادات، السلوك، التبليغات وبوابة أولياء الأمور، ويعمل دون إنترنت ويزامن عند الاتصال.</p>
-    <div class="credit"><div>التصميم والتطوير</div><b>${esc(CFG.DESIGNER)}</b><div>بإشراف: ${esc(CFG.SUPERVISOR)}</div><div class="muted">${esc(CFG.SUPERVISOR_PHONE)} — ${esc(CFG.SUPERVISOR_EMAIL)}</div></div></div>`;
+    <div class="credit"><b>بواسطة ${esc((state.cur && school() && school().credit) || CFG.DESIGNER)}</b><div class="fine">تصميم وتطوير: ${esc(CFG.SUPERVISOR)}</div><div class="fine" dir="ltr">${esc(CFG.SUPERVISOR_EMAIL)} · ${esc(CFG.SUPERVISOR_PHONE)}</div></div></div>`;
   }
 });
 
