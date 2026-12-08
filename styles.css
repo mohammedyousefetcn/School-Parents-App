@@ -190,3 +190,5 @@ main{padding-inline:max(16px,env(safe-area-inset-left),env(safe-area-inset-right
 .foot .fine{font-size:.68rem;opacity:.75;line-height:1.5}
 .credit .fine{font-size:.75rem;color:var(--mu);margin-top:4px}.credit b{font-size:1.2rem;color:var(--pd)}
 .foot .fine div{margin:0}
+.row>.grow,.row>h2,.row>h3,.row>b.grow{flex:1 1 9em;min-width:9em}
+@media(max-width:480px){.row>.grow,.row>h2,.row>h3{flex:1 1 100%}.row .btn.sm{flex:0 1 auto}}

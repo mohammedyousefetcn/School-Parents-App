@@ -23,12 +23,24 @@ async function saveSchool(v, old) {
   const key = v.key.toUpperCase();
   if (live('schools').some(x => x.key === key && (!old || x.id !== old.id))) throw new Error('رمز المدرسة مستخدم');
   const logo = await readLogo(v.logoFile);
-  const rec = Object.assign({ deleted: false, sid: '' }, old || {}, { name: v.name, type: old ? old.type : v.type, gender: v.gender, key: old ? old.key : key, principalName: v.principalName, phone: v.phone, address: v.address, motto: v.motto, credit: (v.credit || '').trim(), color: v.color, color2: v.color2 });
+  const rec = Object.assign({ deleted: false, sid: '' }, old || {}, { name: v.name, type: v.type || (old && old.type), gender: v.gender, key: old ? old.key : key, principalName: v.principalName, phone: v.phone, address: v.address, motto: v.motto, credit: (v.credit || '').trim(), color: v.color, color2: v.color2 });
   if (logo) rec.logo = logo;
   if (!old) rec.id = 's' + uid().slice(0, 8);
   await saveRec('schools', rec);
   if (!old) await seedSchool(rec);
   return rec;
+}
+/* عند تغيير نوع المدرسة: تُضاف المراحل والصفوف الناقصة فقط دون مسّ الموجود */
+async function topUpStructure(s) {
+  const wantStages = s.type === 'secondary' ? ['intermediate', 'preparatory'] : [s.type];
+  const stages = live('stages').filter(x => x.sid === s.id), grades = live('grades').filter(x => x.sid === s.id);
+  for (const k of wantStages) {
+    let st = stages.find(x => x.name === STAGE_NAMES[k]);
+    if (!st) { st = { id: uid('st'), sid: s.id, name: STAGE_NAMES[k], order: stages.length + 1 }; stages.push(st); await saveRec('stages', st); }
+    const have = new Set(grades.filter(g => g.stageId === st.id).map(g => g.name)), add = [];
+    DEFAULT_GRADES[k].forEach(n => { if (!have.has(n) && !grades.some(g => g.name === n)) add.push({ id: uid('g'), sid: s.id, stageId: st.id, name: n, order: grades.length + add.length + 1 }); });
+    if (add.length) await saveRecs('grades', add);
+  }
 }
 async function seedSchool(s) {
   const mk = (name, order) => ({ id: uid('st'), sid: s.id, name, order });
@@ -85,7 +97,7 @@ reg('school', {
     m.innerHTML = `<div class="card"><h2>هوية المدرسة</h2><div class="row"><div class="idprev" style="--c:${esc(s.color || '#0f766e')}">${s.logo ? `<img src="${s.logo}">` : '🏫'}<b>${esc(s.name)}</b></div></div><button class="btn" id="eId">تعديل الاسم والشعار والألوان</button></div>
     <div class="card"><h2>إعدادات الدوام والتقييم</h2><div id="sf"></div></div>
     <div class="card"><h2>بوابة أولياء الأمور</h2><div id="pf"></div></div>`;
-    $('#eId').onclick = () => formModal({ title: 'هوية المدرسة', fields: schoolFields(s).filter(f => f.k !== 'type' && f.k !== 'key'), onSubmit: async v => { await saveSchool(Object.assign({ key: s.key, type: s.type }, v), s); toast('تم الحفظ'); renderShell(); render(); } });
+    $('#eId').onclick = () => formModal({ title: 'هوية المدرسة', fields: schoolFields(s).filter(f => f.k !== 'key'), onSubmit: async v => { const was = s.type; const r = await saveSchool(Object.assign({ key: s.key, type: s.type }, v), s); if (v.type && v.type !== was) await topUpStructure(r || Object.assign({}, s, { type: v.type })); toast('تم الحفظ'); renderShell(); render(); } });
     const save = async patch => { await saveRec('settings', Object.assign({ id: 'main@' + state.cur, sid: state.cur }, S, patch)); toast('تم الحفظ'); };
     $('#sf').innerHTML = `<div class="grid2"><label class="f">السنة الدراسية<input id="sy" value="${esc(S.year || schoolYear())}"></label><label class="f">عدد الحصص اليومية<input id="sp" type="number" min="1" max="10" value="${periodsCount()}"></label>
     <label class="f">طريقة تسجيل الحضور<select id="sm"><option value="both"${attMode() === 'both' ? ' selected' : ''}>يومي وحصصي</option><option value="period"${attMode() === 'period' ? ' selected' : ''}>حصصي فقط (معلم المادة)</option><option value="daily"${attMode() === 'daily' ? ' selected' : ''}>يومي فقط (مربّي الصف)</option></select></label>
