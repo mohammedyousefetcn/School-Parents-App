@@ -186,5 +186,5 @@ main{padding-inline:max(16px,env(safe-area-inset-left),env(safe-area-inset-right
 @media(max-height:480px) and (orientation:landscape){.modal{max-height:calc(100dvh - 10px)}.side{overflow-y:auto}}
 @media(hover:none){.btn:hover{background:var(--p)}.btn.ghost:hover{background:#fff}}
 .kpis,.grid{margin-bottom:14px}
-.foot .by{font-size:.95rem;font-weight:700;color:var(--p);margin-bottom:2px}
+.foot .by{font-size:1.1rem;font-weight:700;color:var(--p);margin-bottom:2px}
 .foot .fine{font-size:.68rem;opacity:.75;line-height:1.5}

@@ -12,7 +12,7 @@ function schoolFields(s, isNew) {
     { k: 'key', label: 'رمز المدرسة (2–4 أحرف إنكليزية/أرقام، يدخل في رموز التفعيل)', value: s.key, req: 1, hint: isNew ? 'لا يمكن تغييره لاحقاً' : '' },
     { k: 'principalName', label: 'اسم مدير/ة المدرسة (للطباعة)', value: s.principalName }, { k: 'phone', label: 'هاتف المدرسة', type: 'tel', value: s.phone }, { k: 'address', label: 'العنوان', value: s.address },
     { k: 'motto', label: 'عبارة تظهر في الترويسات (اختياري)', value: s.motto },
-    { k: 'credit', label: 'الاسم الذي يظهر أسفل الصفحات بصيغة By … (اختياري، يختلف لكل مدرسة)', value: s.credit },
+    { k: 'credit', label: 'الاسم الذي يظهر أسفل الصفحات بصيغة «بواسطة …» (اختياري، يختلف لكل مدرسة)', value: s.credit },
     colorField('color', 'اللون الأساسي', s.color || '#0f766e'), colorField('color2', 'اللون الثانوي', s.color2 || '#f59e0b'),
     { k: 'logoFile', label: 'شعار المدرسة (صورة)', type: 'file' }
   ];
