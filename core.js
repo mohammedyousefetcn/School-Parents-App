@@ -2,7 +2,7 @@
 /* النواة: IndexedDB + قائمة الانتظار (outbox) + المزامنة «آخر كتابة تفوز» مع خادم Apps Script.
    كل سجل يحمل sid (معرّف المدرسة)، والسجلات العامة (المدارس وإعدادات المجموعة) sid = ''. */
 const REG_TABLES = ['schools', 'settings'];
-const SCHOOL_TABLES = ['stages', 'grades', 'sections', 'students', 'subjects', 'users', 'assign', 'timetable', 'attendance', 'exams', 'marks', 'homework', 'notices', 'conduct', 'excuses', 'audit', 'inbox', 'pAtt', 'pMarks'];
+const SCHOOL_TABLES = ['stages', 'grades', 'sections', 'students', 'subjects', 'users', 'assign', 'timetable', 'attendance', 'exams', 'marks', 'homework', 'notices', 'conduct', 'excuses', 'audit', 'inbox', 'posts', 'pAtt', 'pMarks'];
 const TABLES = ['schools', 'settings'].concat(SCHOOL_TABLES);
 const state = { token: '', user: null, cur: '', offset: 0, pending: 0, status: 'idle', lastSync: 0, error: '', vapid: '' };
 const DB = {};
@@ -16,7 +16,7 @@ function uid(p) { const a = new Uint8Array(9); crypto.getRandomValues(a); return
 
 function openDB() {
   return new Promise((res, rej) => {
-    const r = indexedDB.open('school-app', 1);
+    const r = indexedDB.open('school-app', 2);
     r.onupgradeneeded = () => {
       const db = r.result;
       TABLES.forEach(t => { if (!db.objectStoreNames.contains(t)) db.createObjectStore(t, { keyPath: 'id' }); });

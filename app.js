@@ -19,7 +19,7 @@ const groupSettings = () => get('settings', 'group@') || {};
 /* ---------- القوائم ---------- */
 function navItems() {
   const u = me(); if (!u) return [];
-  if (u.role === 'parent') return [['p-home', '🏠', 'الرئيسية'], ['p-att', '📅', 'الحضور والغياب'], ['p-marks', '📝', 'الدرجات'], ['p-hw', '📚', 'الواجبات'], ['p-notices', '📢', 'التبليغات'], ['p-tt', '🗓', 'الجدول'], ['p-conduct', '⭐', 'السلوك والملاحظات'], ['p-excuse', '✉', 'عذر غياب'], ['p-inbox', '🔔', 'الإشعارات'], ['about', 'ℹ', 'حول التطبيق']];
+  if (u.role === 'parent') return [['p-home', '🏠', 'الرئيسية'], ['p-att', '📅', 'الحضور والغياب'], ['p-marks', '📝', 'الدرجات'], ['p-hw', '📚', 'الواجبات'], ['p-notices', '📢', 'التبليغات'], ['p-news', '📰', 'الأخبار والنشاطات'], ['p-tt', '🗓', 'الجدول'], ['p-conduct', '⭐', 'السلوك والملاحظات'], ['p-excuse', '✉', 'عذر غياب'], ['p-inbox', '🔔', 'الإشعارات'], ['about', 'ℹ', 'حول التطبيق']];
   if (isAdmin() && !state.cur) return [['schools', '🏫', 'المدارس'], ['gsettings', '⚙', 'إعدادات المجموعة'], ['admins', '👤', 'مديرو النظام'], ['about', 'ℹ', 'حول التطبيق']];
   const L = [['home', '🏠', 'الرئيسية']];
   const add = (r, i, t, ok) => { if (ok) L.push([r, i, t]); };
@@ -34,6 +34,7 @@ function navItems() {
   add('homework', '📚', 'الواجبات', can('manageHomework'));
   add('conduct', '⭐', 'السلوك والملاحظات', can('manageConduct') || can('viewPrivateNotes'));
   add('notices', '📢', 'التبليغات', can('sendNotices'));
+  add('posts', '📰', 'الإعلام المدرسي', can('managePosts'));
   add('excuses', '✉', 'أعذار الغياب', can('reviewExcuses'));
   add('parents', '👪', 'أولياء الأمور', can('manageParents'));
   add('cards', '🪪', 'هويات الطلبة', can('manageCards'));
@@ -47,7 +48,7 @@ function navItems() {
 function renderShell() {
   const u = me(), s = state.cur && school();
   const brandName = s ? s.name : (groupSettings().name || CFG.APP_NAME), logo = s ? s.logo : groupSettings().logo;
-  $('#app').innerHTML = `<div class="shell"><nav class="side" id="side"><div class="brand">${logo ? `<img class="blogo" src="${logo}">` : '<div class="blogo ph0">🎓</div>'}<div>${esc(brandName)}<small>${s ? esc(SCHOOL_TYPES[s.type] + ' — ' + GENDERS[s.gender || 'mixed']) : esc(roleName(u.role))}</small></div></div>${navItems().map(n => `<a data-nav="${n[0]}" href="#/${n[0]}"><span class="ic">${n[1]}</span> ${esc(n[2])}</a>`).join('')}</nav>
+  $('#app').innerHTML = `<div class="shell"><nav class="side" id="side"><div class="brand">${logo ? `<img class="blogo" src="${logo}">` : '<div class="blogo ph0">🎓</div>'}<div>${esc(brandName)}<small>${s ? esc(SCHOOL_TYPES[s.type] + ' — ' + GENDERS[s.gender || 'mixed']) : esc(userTitle(u))}</small></div></div>${navItems().map(n => `<a data-nav="${n[0]}" href="#/${n[0]}"><span class="ic">${n[1]}</span> ${esc(n[2])}</a>`).join('')}</nav>
   <div class="content"><header class="top"><button id="menuBtn" aria-label="القائمة">☰</button><h1 id="pageTitle"></h1>${isAdmin() && state.cur ? '<button class="btn ghost sm" id="backGroup">↩ كل المدارس</button>' : ''}<span class="sync" id="syncBadge" title="مزامنة الآن"><span class="dot" id="syncDot"></span><span id="syncTxt"></span></span><button class="btn ghost sm" id="userBtn">${esc(u.name)}</button></header>
   <main id="main"></main><footer class="foot"><div class="by">بواسطة ${esc((s && s.credit) || CFG.DESIGNER)}</div><div class="fine"><div>تصميم وتطوير: ${esc(CFG.SUPERVISOR)}</div><div dir="ltr">${esc(CFG.SUPERVISOR_EMAIL)} · ${esc(CFG.SUPERVISOR_PHONE)}</div></div><div class="fine">الإصدار ${esc(CFG.VERSION)}</div></footer></div></div>`;
   $('#menuBtn').onclick = () => $('#side').classList.toggle('open');
@@ -64,7 +65,7 @@ function paintStatus() {
 }
 function userMenu() {
   const u = me();
-  modal({ title: u.name, body: `<p class="muted">${esc(roleName(u.role))}${u.username ? ' — ' + esc(u.username) : ''}${u.phone ? ' — ' + esc(u.phone) : ''}</p>`, cancel: true, buttons: [
+  modal({ title: u.name, body: `<p class="muted">${esc(userTitle(u))}${u.username ? ' — ' + esc(u.username) : ''}${u.phone ? ' — ' + esc(u.phone) : ''}</p>`, cancel: true, buttons: [
     { t: 'تغيير كلمة المرور', cls: 'ghost', fn: () => { changePassword(); } },
     { t: 'تسجيل الخروج', cls: 'danger', fn: async () => { if (state.pending && !await confirmBox('توجد ' + state.pending + ' تعديلات لم تُرسل بعد وستُفقد عند الخروج. المتابعة؟', 'خروج', true)) return false; await logout(); } }] });
 }

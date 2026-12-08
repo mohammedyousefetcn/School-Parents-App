@@ -13,26 +13,26 @@ var CONFIG = {
   VAPID_PUBLIC: ''
 };
 
-var STORED = ['stages', 'grades', 'sections', 'students', 'subjects', 'users', 'assign', 'timetable', 'attendance', 'exams', 'marks', 'homework', 'notices', 'conduct', 'excuses', 'audit', 'inbox', 'settings'];
+var STORED = ['stages', 'grades', 'sections', 'students', 'subjects', 'users', 'assign', 'timetable', 'attendance', 'exams', 'marks', 'homework', 'notices', 'conduct', 'excuses', 'audit', 'inbox', 'posts', 'settings'];
 var HEAD = ['id', 'sv', 'updatedAt', 'deleted', 'data'];
 var TOKEN_DAYS = 30, PARENT_TOKEN_DAYS = 90, SKEW = 15000;
 
 /*PERMS_BEGIN*/
-var ROLE = { admin: 'مدير النظام', principal: 'مدير المدرسة', assistant: 'معاون', counselor: 'مرشد تربوي', teacher: 'معلّم / مدرّس مادة', mentor: 'مربّي الصف', parent: 'ولي الأمر' };
+var ROLE = { admin: 'مدير النظام', principal: 'مدير/ة المدرسة', assistant: 'معاون/ة', counselor: 'مرشد/ة تربوي', teacher: 'معلم/ة – مدرس/ة', mentor: 'مربّي/ة الصف', parent: 'ولي الأمر' };
 var STAFF_ROLES = ['principal', 'assistant', 'counselor', 'teacher', 'mentor'];
 var ACTIONS = [
   ['manageSchool', 'إعدادات المدرسة وهويتها'], ['manageStructure', 'المراحل والصفوف والشعب والمواد'], ['manageStudents', 'إدارة الطلبة'], ['manageStaff', 'إدارة الكادر وحساباته'],
   ['manageAssign', 'توزيع المعلمين والجدول الأسبوعي'], ['takeAttendance', 'تسجيل الحضور والغياب'], ['editAttendance', 'تعديل حضور مسجّل سابقاً'], ['deleteAttendance', 'حذف حضور مسجّل'],
   ['viewAttendanceAll', 'رؤية حضور كل الشعب'], ['manageExams', 'تعريف الامتحانات'], ['enterMarks', 'إدخال الدرجات'], ['viewMarksAll', 'رؤية درجات كل الشعب'],
   ['printCertificates', 'طباعة الشهادات'], ['manageHomework', 'الواجبات'], ['manageConduct', 'السلوك والملاحظات'], ['viewPrivateNotes', 'رؤية الملاحظات الإرشادية الخاصة'],
-  ['sendNotices', 'إصدار التبليغات للأهل'], ['reviewExcuses', 'مراجعة أعذار الغياب'], ['manageParents', 'رموز تفعيل أولياء الأمور'], ['manageCards', 'هويات الطلبة (باركود/RFID)'],
+  ['sendNotices', 'إصدار التبليغات للأهل'], ['managePosts', 'نشر الأخبار والنشاطات والإعلانات والمجلة'], ['reviewExcuses', 'مراجعة أعذار الغياب'], ['manageParents', 'رموز تفعيل أولياء الأمور'], ['manageCards', 'هويات الطلبة (باركود/RFID)'],
   ['viewReports', 'التقارير'], ['exportData', 'تصدير Excel'], ['importData', 'استيراد Excel'], ['viewAudit', 'سجل التعديلات'],
   ['editLayout', 'ترتيب الواجهة بالسحب والإفلات'], ['managePerms', 'تحديد الصلاحيات'], ['forceLogout', 'إجبار مستخدمين على الخروج']
 ];
 var _all = function () { var o = {}; ACTIONS.forEach(function (a) { o[a[0]] = true; }); return o; };
 var DEFAULT_PERMS = {
   principal: Object.assign(_all(), { managePerms: false, forceLogout: false }),
-  assistant: { manageStudents: true, manageAssign: true, takeAttendance: true, editAttendance: true, viewAttendanceAll: true, manageExams: true, viewMarksAll: true, printCertificates: true, manageHomework: true, manageConduct: true, sendNotices: true, reviewExcuses: true, manageParents: true, manageCards: true, viewReports: true, exportData: true, importData: true },
+  assistant: { manageStudents: true, manageAssign: true, takeAttendance: true, editAttendance: true, viewAttendanceAll: true, manageExams: true, viewMarksAll: true, printCertificates: true, manageHomework: true, manageConduct: true, sendNotices: true, managePosts: true, reviewExcuses: true, manageParents: true, manageCards: true, viewReports: true, exportData: true, importData: true },
   counselor: { viewAttendanceAll: true, viewMarksAll: true, manageConduct: true, viewPrivateNotes: true, reviewExcuses: true, viewReports: true, exportData: true },
   teacher: { takeAttendance: true, editAttendance: true, enterMarks: true, manageHomework: true, manageConduct: true, viewReports: true, exportData: true },
   mentor: { takeAttendance: true, editAttendance: true, enterMarks: true, manageHomework: true, manageConduct: true, sendNotices: true, reviewExcuses: true, manageParents: true, printCertificates: true, viewReports: true, exportData: true }
@@ -469,6 +469,7 @@ function authWrite_(u, sc, table, r, old) {
       if (old && old.userId !== u.id && !C('manageSchool')) return 'ليس تبليغك';
       if (!C('viewAttendanceAll') && (!r.aud || (r.aud.t !== 'section' && r.aud.t !== 'student'))) return 'يُسمح بالتبليغ لشعبتك أو طالب منها فقط';
       return null;
+    case 'posts': if (!C('managePosts')) return 'غير مصرّح'; if (old && old.userId !== u.id && !C('manageSchool')) return 'ليس منشورك'; return null;
     case 'excuses': return (C('reviewExcuses')) ? null : 'غير مصرّح';
     case 'audit': return old ? 'السجل لا يُعدَّل' : null;
     case 'settings':
@@ -553,6 +554,7 @@ function pullParent_(sc, u, since, ss, meta, out) {
   });
   if (pAtt.length) out.pAtt = pAtt; if (pMarks.length) out.pMarks = pMarks;
   if ((meta.homework || 0) > since) { var hw = changedSince_(ss, 'homework', since).filter(function (h) { return h.deleted || (h.sectionIds || []).some(function (x) { return secIds[x]; }); }); if (hw.length) out.homework = hw; }
+  if ((meta.posts || 0) > since) { var ps = changedSince_(ss, 'posts', since).map(function (p) { return p.draft ? { id: p.id, deleted: true, sid: sc, updatedAt: p.updatedAt } : p; }); if (ps.length) out.posts = ps; }
   if ((meta.notices || 0) > since) {
     var nt = changedSince_(ss, 'notices', since).filter(function (n) { var a = n.aud || { t: 'all' }; return n.deleted || a.t === 'all' || (a.t === 'grade' && gradeIds[a.id]) || (a.t === 'section' && secIds[a.id]) || (a.t === 'student' && kidIds[a.id]); });
     if (nt.length) out.notices = nt;
@@ -653,10 +655,10 @@ function saveUserCore_(u, sid, user, pw) {
   var why = checkUserInput_(u, sid, user, !existing, pw); if (why) throw new Error(why);
   var c = existing || { id: uid_('u'), salt: newSalt_(), hash: '' };
   if (existing && existing.role === 'principal' && u.role !== 'admin') throw new Error('تعديل مدير المدرسة من صلاحية مدير النظام');
-  c.username = String(user.username).trim(); c.role = user.role; c.sid = sid || ''; c.name = String(user.name).trim(); c.phone = normPhone_(user.phone); c.deleted = false;
+  c.username = String(user.username).trim(); c.role = user.role; c.sid = sid || ''; c.name = String(user.name).trim(); c.phone = normPhone_(user.phone); c.title = String(user.title || '').slice(0, 30); c.deleted = false;
   if (pw) { c.salt = newSalt_(); c.hash = hashPw_(String(pw), c.salt); }
   credPut_(c);
-  if (sid) writeRecs_(schoolSS_(sid), 'users', [{ id: c.id, sid: sid, name: c.name, username: c.username, role: c.role, phone: c.phone, updatedAt: Date.now(), deleted: false }]);
+  if (sid) writeRecs_(schoolSS_(sid), 'users', [{ id: c.id, sid: sid, name: c.name, username: c.username, role: c.role, title: c.title, phone: c.phone, updatedAt: Date.now(), deleted: false }]);
   return c;
 }
 function userSave_(req, u) {
@@ -673,8 +675,8 @@ function usersImport_(req, u) {
     (req.users || []).slice(0, 300).forEach(function (x, i) {
       try {
         var ex = credByName_(x.username);
-        if (ex && ex.sid === sid) saveUserCore_(u, sid, { id: ex.id, name: x.name, username: x.username, role: x.role, phone: x.phone }, x.password || null);
-        else saveUserCore_(u, sid, { name: x.name, username: x.username, role: x.role, phone: x.phone }, x.password);
+        if (ex && ex.sid === sid) saveUserCore_(u, sid, { id: ex.id, name: x.name, username: x.username, role: x.role, title: x.title, phone: x.phone }, x.password || null);
+        else saveUserCore_(u, sid, { name: x.name, username: x.username, role: x.role, title: x.title, phone: x.phone }, x.password);
         done++;
       } catch (e) { errors.push('صف ' + (i + 1) + ' (' + x.username + '): ' + e.message); }
     });

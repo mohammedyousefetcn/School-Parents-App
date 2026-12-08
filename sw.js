@@ -1,5 +1,5 @@
-const CACHE = 'school-v9';
-const FILES = ['./', 'index.html', 'styles.css', 'config.js', 'xlsx.js', 'core.js', 'perms.js', 'ui.js', 'data.js', 'barcode.js', 'scan.js', 'screens-admin.js', 'screens-structure.js', 'screens-attendance.js', 'screens-academic.js', 'screens-school.js', 'screens-reports.js', 'parent.js', 'layout.js', 'app.js', 'vendor/qrcode.js', 'vendor/jsqr.js', 'manifest.json', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'icon-maskable-192.png', 'icon-maskable-512.png', 'logo.png'];
+const CACHE = 'school-v10';
+const FILES = ['./', 'index.html', 'styles.css', 'config.js', 'xlsx.js', 'core.js', 'perms.js', 'ui.js', 'data.js', 'barcode.js', 'scan.js', 'screens-admin.js', 'screens-structure.js', 'screens-attendance.js', 'screens-academic.js', 'screens-school.js', 'screens-reports.js', 'parent.js', 'screens-media.js', 'layout.js', 'app.js', 'vendor/qrcode.js', 'vendor/jsqr.js', 'manifest.json', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'icon-maskable-192.png', 'icon-maskable-512.png', 'logo.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {
