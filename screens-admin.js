@@ -12,6 +12,7 @@ function schoolFields(s, isNew) {
     { k: 'key', label: 'رمز المدرسة (2–4 أحرف إنكليزية/أرقام، يدخل في رموز التفعيل)', value: s.key, req: 1, hint: isNew ? 'لا يمكن تغييره لاحقاً' : '' },
     { k: 'principalName', label: 'اسم مدير/ة المدرسة (للطباعة)', value: s.principalName }, { k: 'phone', label: 'هاتف المدرسة', type: 'tel', value: s.phone }, { k: 'address', label: 'العنوان', value: s.address },
     { k: 'motto', label: 'عبارة تظهر في الترويسات (اختياري)', value: s.motto },
+    { k: 'credit', label: 'الاسم الذي يظهر أسفل الصفحات بصيغة By … (اختياري، يختلف لكل مدرسة)', value: s.credit },
     colorField('color', 'اللون الأساسي', s.color || '#0f766e'), colorField('color2', 'اللون الثانوي', s.color2 || '#f59e0b'),
     { k: 'logoFile', label: 'شعار المدرسة (صورة)', type: 'file' }
   ];
@@ -22,7 +23,7 @@ async function saveSchool(v, old) {
   const key = v.key.toUpperCase();
   if (live('schools').some(x => x.key === key && (!old || x.id !== old.id))) throw new Error('رمز المدرسة مستخدم');
   const logo = await readLogo(v.logoFile);
-  const rec = Object.assign({ deleted: false, sid: '' }, old || {}, { name: v.name, type: old ? old.type : v.type, gender: v.gender, key: old ? old.key : key, principalName: v.principalName, phone: v.phone, address: v.address, motto: v.motto, color: v.color, color2: v.color2 });
+  const rec = Object.assign({ deleted: false, sid: '' }, old || {}, { name: v.name, type: old ? old.type : v.type, gender: v.gender, key: old ? old.key : key, principalName: v.principalName, phone: v.phone, address: v.address, motto: v.motto, credit: (v.credit || '').trim(), color: v.color, color2: v.color2 });
   if (logo) rec.logo = logo;
   if (!old) rec.id = 's' + uid().slice(0, 8);
   await saveRec('schools', rec);
