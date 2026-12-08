@@ -5,6 +5,14 @@ async function readLogo(file) { return file ? shrinkImage(file, 160, .8, 30000) 
 
 function schoolFields(s, isNew) {
   s = s || {};
+  if (isNew) return [
+    { k: 'name', label: 'اسم المدرسة', req: 1 },
+    { k: 'type', label: 'نوع المدرسة', type: 'select', value: 'primary', options: Object.entries(SCHOOL_TYPES) },
+    { k: 'gender', label: 'الجنس', type: 'select', value: 'mixed', options: Object.entries(GENDERS) },
+    { k: 'nsec', label: 'عدد الشعب في كل صف (تُنشأ تلقائياً)', type: 'number', value: 2 },
+    { k: 'credit', label: 'الاسم الذي يظهر أسفل الصفحات بصيغة «بواسطة …» (اختياري)' },
+    { k: 'logoFile', label: 'شعار المدرسة (اختياري)', type: 'file' }
+  ];
   const f = [
     { k: 'name', label: 'اسم المدرسة', value: s.name, req: 1 },
     { k: 'type', label: 'نوع المدرسة', type: 'select', value: s.type || 'primary', options: Object.entries(SCHOOL_TYPES) },
@@ -19,6 +27,7 @@ function schoolFields(s, isNew) {
   return f;
 }
 async function saveSchool(v, old) {
+  if (!old && !v.key) { const used = new Set(live('schools').map(x => x.key)); let k; do { k = Array.from(crypto.getRandomValues(new Uint8Array(3)), x => 'ABCDEFGHJKLMNPQRSTUVWXYZ'[x % 24]).join(''); } while (used.has(k)); v.key = k; }
   if (!/^[A-Za-z0-9]{2,4}$/.test(v.key)) throw new Error('رمز المدرسة: 2 إلى 4 أحرف إنكليزية أو أرقام');
   const key = v.key.toUpperCase();
   if (live('schools').some(x => x.key === key && (!old || x.id !== old.id))) throw new Error('رمز المدرسة مستخدم');
@@ -27,8 +36,16 @@ async function saveSchool(v, old) {
   if (logo) rec.logo = logo;
   if (!old) rec.id = 's' + uid().slice(0, 8);
   await saveRec('schools', rec);
-  if (!old) await seedSchool(rec);
+  if (!old) { const gs = await seedSchool(rec); await autoStructure(rec, Math.max(1, Math.min(10, Number(v.nsec) || 2)), gs); }
   return rec;
+}
+/* تشغيل المدرسة بخطوة واحدة: الشعب (أ، ب، ج…) لكل صف + المواد الافتراضية */
+async function autoStructure(s, n, gs) {
+  const secs = [];
+  gs.forEach(g => { for (let i = 0; i < n; i++) secs.push({ id: uid('sc'), sid: s.id, gradeId: g.id, name: SEC_LETTERS[i] || String(i + 1), order: i + 1 }); });
+  if (secs.length) await saveRecs('sections', secs);
+  const subs = (DEFAULT_SUBJECTS[s.type] || []).map(nm => ({ id: uid('sb'), sid: s.id, name: nm, gradeIds: [] }));
+  if (subs.length) await saveRecs('subjects', subs);
 }
 /* عند تغيير نوع المدرسة: تُضاف المراحل والصفوف الناقصة فقط دون مسّ الموجود */
 async function topUpStructure(s) {
@@ -52,6 +69,7 @@ async function seedSchool(s) {
   } else DEFAULT_GRADES[s.type].forEach((n, i) => grades.push({ id: uid('g'), sid: s.id, stageId: stages[0].id, name: n, order: i + 1 }));
   for (const st of stages) await saveRec('stages', st); await saveRecs('grades', grades);
   await saveRec('settings', { id: 'main@' + s.id, sid: s.id, periods: DEFAULT_PERIODS[s.type], attMode: 'both', passMark: 50, terms: ['الفصل الأول', 'الفصل الثاني'], year: schoolYear() });
+  return grades;
 }
 const schoolYear = () => { const d = new Date(), y = d.getFullYear(); return d.getMonth() >= 8 ? y + '-' + (y + 1) : (y - 1) + '-' + y; };
 
@@ -61,7 +79,7 @@ reg('schools', {
     const list = live('schools').sort(byName);
     m.innerHTML = `<div class="row"><h2 class="grow">مجموعة المدارس (${list.length})</h2><button class="btn" id="addS">+ إضافة مدرسة</button></div>
     ${list.length ? `<div class="grid schools">${list.map(s => `<div class="scard" data-id="${s.id}" style="--c:${esc(s.color || '#0f766e')}"><div class="sband">${s.logo ? `<img src="${s.logo}">` : '🏫'}</div><div class="sbody"><b>${esc(s.name)}</b><div class="muted">${esc(SCHOOL_TYPES[s.type])} — ${esc(GENDERS[s.gender || 'mixed'])}</div><div class="sstats"><span>🎓 ${(s.stats || {}).students || 0}</span><span>👥 ${(s.stats || {}).staff || 0}</span></div><div class="row"><button class="btn sm" data-open="${s.id}">دخول</button><button class="btn ghost sm" data-edit="${s.id}">تعديل</button><button class="btn ghost sm danger-t" data-del="${s.id}">حذف</button></div></div></div>`).join('')}</div>` : '<div class="card empty">لا توجد مدارس بعد. اضغط «إضافة مدرسة».</div>'}`;
-    $('#addS').onclick = () => formModal({ title: 'مدرسة جديدة', fields: schoolFields(null, true), onSubmit: async v => { const r = await saveSchool(v); toast('أُضيفت المدرسة'); setTimeout(() => { setCur(r.id); renderShell(); go('home'); }, 50); } });
+    $('#addS').onclick = () => formModal({ title: 'مدرسة جديدة', fields: schoolFields(null, true), onSubmit: async v => { const r = await saveSchool(v); toast('أُضيفت المدرسة بصفوفها وشعبها ومواده — استورد الآن ملف الطلبة'); setTimeout(() => { setCur(r.id); renderShell(); go('students'); setTimeout(() => { const b = $('#impStu'); if (b) b.click(); }, 700); }, 50); } });
     $$('[data-open]', m).forEach(b => b.onclick = () => { setCur(b.dataset.open); renderShell(); go('home'); });
     $$('[data-edit]', m).forEach(b => b.onclick = () => { const s = get('schools', b.dataset.edit); formModal({ title: 'تعديل: ' + s.name, fields: schoolFields(s), onSubmit: v => saveSchool(v, s).then(() => toast('تم الحفظ')) }); });
     $$('[data-del]', m).forEach(b => b.onclick = async () => { const s = get('schools', b.dataset.del); if (await confirmBox('حذف المدرسة «' + s.name + '» من القائمة؟ تبقى بياناتها محفوظة في ملف Google Sheets ويمكن استعادتها.', 'حذف', true)) { await removeRec('schools', s); } });

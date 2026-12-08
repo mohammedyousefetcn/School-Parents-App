@@ -148,3 +148,27 @@ async function boot() {
   window.__ready = true;
 }
 window.addEventListener('DOMContentLoaded', () => boot().catch(e => { document.body.innerHTML = '<pre>' + esc(e.stack || e) + '</pre>'; }));
+
+/* ===== تثبيت التطبيق وتفعيل الإشعارات تلقائياً ===== */
+let _instEvt = null;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); _instEvt = e; setTimeout(showInstall, 800); });
+window.addEventListener('appinstalled', () => { _instEvt = null; const b = document.getElementById('instBar'); if (b) b.remove(); });
+const isStandalone = () => (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) && !window.MSStream;
+function showInstall() {
+  try { if (isStandalone() || !state.user || document.getElementById('instBar')) return; if (Date.now() - Number(localStorage.getItem('inst_dismissed') || 0) < 7 * 864e5) return; } catch (e) { }
+  if (!_instEvt && !isIOS()) return;
+  const bar = document.createElement('div'); bar.id = 'instBar';
+  bar.innerHTML = `<span>📲 ثبّت التطبيق على جهازك ليفتح مباشرة كبقية التطبيقات${_instEvt ? '' : ' — اضغط «مشاركة» ثم «إضافة إلى الشاشة الرئيسية»'}</span>${_instEvt ? '<button class="btn sm" id="instGo">تثبيت</button>' : ''}<button class="btn ghost sm" id="instNo">لاحقاً</button>`;
+  document.body.appendChild(bar);
+  const go1 = document.getElementById('instGo'); if (go1) go1.onclick = async () => { try { _instEvt.prompt(); await _instEvt.userChoice; } catch (e) { } _instEvt = null; bar.remove(); };
+  document.getElementById('instNo').onclick = () => { try { localStorage.setItem('inst_dismissed', String(Date.now())); } catch (e) { } bar.remove(); };
+}
+listeners.push(k => { if (k === 'login') { setTimeout(showInstall, 1500); setTimeout(autoPush, 2500); } });
+/* الأهل: تُفعَّل الإشعارات تلقائياً — إن كان الإذن ممنوحاً سابقاً بصمت، وإلا عند أول لمسة */
+function autoPush() {
+  const u = me(); if (!u || u.role !== 'parent' || !state.vapid || !('Notification' in window) || !('serviceWorker' in navigator)) return;
+  if (Notification.permission === 'granted') { if (localStorage.getItem('push_on_' + u.id) !== '1') enablePush().catch(() => { }); return; }
+  if (Notification.permission === 'default' && !window.__pushAsked) { window.__pushAsked = true; document.addEventListener('click', () => { enablePush().catch(() => { }); }, { once: true }); }
+}
+if (typeof listeners !== 'undefined') window.addEventListener('load', () => setTimeout(() => { try { autoPush(); showInstall(); } catch (e) { } }, 3000));
