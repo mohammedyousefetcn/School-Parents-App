@@ -1,19 +1,21 @@
 'use strict';
 /* المنطق المشترك: أنواع المدارس، الصفوف الافتراضية، سجلات الحضور، الأعذار، الإحصاءات */
-const SCHOOL_TYPES = { primary: 'ابتدائية', intermediate: 'متوسطة', preparatory: 'إعدادية' };
+const SCHOOL_TYPES = { primary: 'ابتدائية', intermediate: 'متوسطة', preparatory: 'إعدادية', secondary: 'ثانوية (متوسطة + إعدادية)' };
 const GENDERS = { boys: 'بنين', girls: 'بنات', mixed: 'مختلطة' };
 const DEFAULT_GRADES = {
   primary: ['الأول الابتدائي', 'الثاني الابتدائي', 'الثالث الابتدائي', 'الرابع الابتدائي', 'الخامس الابتدائي', 'السادس الابتدائي'],
   intermediate: ['الأول المتوسط', 'الثاني المتوسط', 'الثالث المتوسط'],
   preparatory: ['الرابع الإعدادي', 'الخامس العلمي', 'الخامس الأدبي', 'السادس العلمي', 'السادس الأدبي']
 };
+DEFAULT_GRADES.secondary = DEFAULT_GRADES.intermediate.concat(DEFAULT_GRADES.preparatory);
 const DEFAULT_SUBJECTS = {
   primary: ['التربية الإسلامية', 'اللغة العربية', 'الرياضيات', 'العلوم', 'الاجتماعيات', 'اللغة الإنكليزية', 'التربية الفنية', 'التربية الرياضية'],
   intermediate: ['التربية الإسلامية', 'اللغة العربية', 'اللغة الإنكليزية', 'الرياضيات', 'العلوم', 'التاريخ', 'الجغرافية', 'الحاسوب', 'التربية الفنية', 'التربية الرياضية'],
   preparatory: ['التربية الإسلامية', 'اللغة العربية', 'اللغة الإنكليزية', 'الرياضيات', 'الفيزياء', 'الكيمياء', 'الأحياء', 'التاريخ', 'الجغرافية', 'الحاسوب']
 };
-const STAGE_NAMES = { primary: 'المرحلة الابتدائية', intermediate: 'المرحلة المتوسطة', preparatory: 'المرحلة الإعدادية' };
-const DEFAULT_PERIODS = { primary: 6, intermediate: 7, preparatory: 7 };
+DEFAULT_SUBJECTS.secondary = Array.from(new Set(DEFAULT_SUBJECTS.intermediate.concat(DEFAULT_SUBJECTS.preparatory)));
+const STAGE_NAMES = { primary: 'المرحلة الابتدائية', intermediate: 'المرحلة المتوسطة', preparatory: 'المرحلة الإعدادية', secondary: 'المرحلة الثانوية' };
+const DEFAULT_PERIODS = { primary: 6, intermediate: 7, preparatory: 7, secondary: 7 };
 const WEEK = [0, 1, 2, 3, 4]; // الأحد–الخميس
 const ST_LABEL = { present: 'حاضر', absent: 'غائب', late: 'متأخر', excused: 'غياب بعذر' };
 const CONDUCT_TYPES = { positive: 'سلوك إيجابي', negative: 'مخالفة سلوكية', note: 'ملاحظة', counsel: 'ملاحظة إرشادية' };

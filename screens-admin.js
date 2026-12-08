@@ -30,9 +30,14 @@ async function saveSchool(v, old) {
   return rec;
 }
 async function seedSchool(s) {
-  const stage = { id: uid('st'), sid: s.id, name: STAGE_NAMES[s.type], order: 1 };
-  const grades = DEFAULT_GRADES[s.type].map((n, i) => ({ id: uid('g'), sid: s.id, stageId: stage.id, name: n, order: i + 1 }));
-  await saveRec('stages', stage); await saveRecs('grades', grades);
+  const mk = (name, order) => ({ id: uid('st'), sid: s.id, name, order });
+  const stages = s.type === 'secondary' ? [mk(STAGE_NAMES.intermediate, 1), mk(STAGE_NAMES.preparatory, 2)] : [mk(STAGE_NAMES[s.type], 1)];
+  const grades = [];
+  if (s.type === 'secondary') {
+    DEFAULT_GRADES.intermediate.forEach(n => grades.push({ id: uid('g'), sid: s.id, stageId: stages[0].id, name: n, order: grades.length + 1 }));
+    DEFAULT_GRADES.preparatory.forEach(n => grades.push({ id: uid('g'), sid: s.id, stageId: stages[1].id, name: n, order: grades.length + 1 }));
+  } else DEFAULT_GRADES[s.type].forEach((n, i) => grades.push({ id: uid('g'), sid: s.id, stageId: stages[0].id, name: n, order: i + 1 }));
+  for (const st of stages) await saveRec('stages', st); await saveRecs('grades', grades);
   await saveRec('settings', { id: 'main@' + s.id, sid: s.id, periods: DEFAULT_PERIODS[s.type], attMode: 'both', passMark: 50, terms: ['الفصل الأول', 'الفصل الثاني'], year: schoolYear() });
 }
 const schoolYear = () => { const d = new Date(), y = d.getFullYear(); return d.getMonth() >= 8 ? y + '-' + (y + 1) : (y - 1) + '-' + y; };
