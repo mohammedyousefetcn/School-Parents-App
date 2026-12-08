@@ -125,6 +125,11 @@ async function parentRegister(f) {
   if (!res.ok) throw new Error(res.error || 'تعذّر إنشاء الحساب');
   await applyLogin(res);
 }
+async function staffActivate(f) {
+  const res = await api('staffActivate', f);
+  if (!res.ok) throw new Error(res.error || 'تعذّر التفعيل');
+  await applyLogin(res);
+}
 async function parentActivate(phone, code, password) {
   const res = await api('parentActivate', { phone, code, password });
   if (!res.ok) throw new Error(res.error || 'تعذّر التفعيل');
@@ -240,3 +245,12 @@ function qNorm(s) { return String(s == null ? '' : s).toLowerCase().replace(/[ً
 function qm(text, q) { q = qNorm(q).trim(); if (!q) return true; const t = qNorm(text); return q.split(/\s+/).every(w => t.includes(w)); }
 const toEnDigits = s => String(s == null ? '' : s).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
 const normPhone = s => { let p = toEnDigits(s).replace(/[^0-9]/g, ''); if (p.startsWith('00964')) p = p.slice(5); else if (p.startsWith('964')) p = p.slice(3); if (p.length === 10 && p[0] === '7') p = '0' + p; return p; };
+
+/* حقول إثبات الطالب (مشتركة بين التسجيل الأول وإضافة طالب): المدرسة + اسم الطالب + الرقم الوطني + رمز الطالب أو الهاتف.
+   ملاحظة: متصفحات الويب لا تستطيع قراءة شريحة البطاقة الوطنية عبر NFC (تدعم NDEF فقط)، لذا الإدخال يدوي. */
+async function loadPublicSchools(sel) {
+  try { const r = await api('publicSchools', {}); const l = (r && r.schools) || []; sel.innerHTML = l.length ? l.map(x => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('') : '<option value="">لا توجد مدارس</option>'; sel.dataset.n = l.length; }
+  catch (e) { sel.innerHTML = '<option value="">تعذّر تحميل المدارس (تحقق من الاتصال)</option>'; }
+}
+const kidFieldsHtml = p => `<label class="f">المدرسة<select id="${p}sch"><option>جارٍ التحميل…</option></select></label><label class="f">اسم الطالب/ة كما في البطاقة الوطنية<input id="${p}nm" required></label><label class="f">رقم البطاقة الوطنية للطالب/ة<input id="${p}nat" inputmode="numeric" dir="ltr" required></label><label class="f">رمز الطالب من المدرسة أو رقم هاتفك المسجّل لديها<input id="${p}pf" dir="ltr" placeholder="مثال: NR250001 أو 07xxxxxxxxx" required></label><p class="muted" style="font-size:.8rem">قراءة شريحة البطاقة (NFC) غير متاحة في المتصفحات؛ لذلك أدخل البيانات يدوياً ويُطابقها النظام مع قوائم المدرسة.</p>`;
+const kidVals = (p, root) => { const q = i => (root || document).querySelector('#' + p + i); return { schoolId: q('sch').value, name: q('nm').value.trim(), nationalId: toEnDigits(q('nat').value), proof: toEnDigits(q('pf').value.trim()) }; };

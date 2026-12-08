@@ -60,6 +60,8 @@ function route_(req) {
   if (a === 'parentLogin') return parentLogin_(req);
   if (a === 'parentActivate') return parentActivate_(req);
   if (a === 'parentRegister') return parentRegister_(req, null);
+  if (a === 'staffActivate') return staffActivate_(req);
+  if (a === 'publicSchools') return publicSchools_();
   var u = auth_(req.token);
   if (!u) return fail_('انتهت الجلسة، سجّل الدخول من جديد', 'auth');
   switch (a) {
@@ -214,16 +216,16 @@ function changedSince_(ss, table, since) {
 }
 
 /* ====================== الحسابات ====================== */
-var CRED_HEAD = ['id', 'username', 'role', 'sid', 'hash', 'salt', 'revokedAt', 'deleted', 'name', 'phone'];
+var CRED_HEAD = ['id', 'username', 'role', 'sid', 'hash', 'salt', 'revokedAt', 'deleted', 'name', 'phone', 'nationalId', 'pending'];
 function credsSheet_() { return sheet_(reg_(), 'Creds', CRED_HEAD); }
 function creds_() {
   if (CTX.creds) return CTX.creds;
   var sh = credsSheet_(), n = lastRow_(sh) - 1, list = [];
-  if (n > 0) sh.getRange(2, 1, n, CRED_HEAD.length).getValues().forEach(function (r, i) { var o = {}; CRED_HEAD.forEach(function (h, j) { o[h] = r[j]; }); o.row = i + 2; o.deleted = !!Number(o.deleted); o.revokedAt = Number(o.revokedAt) || 0; list.push(o); });
+  if (n > 0) sh.getRange(2, 1, n, CRED_HEAD.length).getValues().forEach(function (r, i) { var o = {}; CRED_HEAD.forEach(function (h, j) { o[h] = r[j]; }); o.row = i + 2; o.deleted = !!Number(o.deleted); o.pending = !!Number(o.pending); o.nationalId = String(o.nationalId || ''); o.revokedAt = Number(o.revokedAt) || 0; list.push(o); });
   CTX.creds = list; return list;
 }
 function credPut_(c) {
-  var sh = credsSheet_(), row = [c.id, c.username, c.role, c.sid || '', c.hash, c.salt, c.revokedAt || 0, c.deleted ? 1 : 0, c.name || '', c.phone || ''];
+  var sh = credsSheet_(), row = [c.id, c.username, c.role, c.sid || '', c.hash, c.salt, c.revokedAt || 0, c.deleted ? 1 : 0, c.name || '', c.phone || '', c.nationalId || '', c.pending ? 1 : 0];
   if (c.row) sh.getRange(c.row, 1, 1, CRED_HEAD.length).setValues([row]);
   else { var r = lastRow_(sh) + 1; sh.getRange(r, 1, 1, CRED_HEAD.length).setValues([row]); c.row = r; }
   CTX.creds = null;
@@ -248,6 +250,7 @@ function login_(req) {
   var un = String(req.username || '').trim(), key = 'u:' + un.toLowerCase();
   throttle_(key);
   var c = credByName_(un);
+  if (c && c.pending) { failed_(key); return fail_('هذا الحساب بانتظار التفعيل ببطاقتك الوطنية من شاشة «أول مرة؟»'); }
   if (!c || hashPw_(String(req.password || ''), c.salt) !== c.hash) { failed_(key); return fail_('اسم المستخدم أو كلمة المرور غير صحيحة'); }
   if (c.role !== 'admin') { var s = getRow_(reg_(), 'schools', c.sid); if (!s || s.deleted) return fail_('المدرسة غير متاحة'); }
   okLogin_(key);
@@ -304,24 +307,41 @@ function parentLogin_(req) {
   if (!par || hashPw_(String(req.password || ''), par.salt) !== par.hash) { failed_(key); return fail_('اسم المستخدم أو كلمة المرور غير صحيحة'); }
   okLogin_(key); return parentSession_(par);
 }
-/* بحث عن الطالب برقم بطاقته الوطنية في كل المدارس + تحقق من الهاتف المسجّل لدى المدرسة */
+/* مطابقة الأسماء العربية: توحيد الهمزات والتاء المربوطة والياء، ثم تطابق الاسم الأول وثلاثة أسماء على الأقل (أو كلها إن كانت أقل) */
+function normName_(s) {
+  return String(s || '').replace(/[\u064B-\u0652\u0640]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/[ىئ]/g, 'ي').replace(/ؤ/g, 'و').replace(/[^\u0621-\u064Aa-zA-Z\s]/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase().split(' ').filter(Boolean);
+}
+function nameMatch_(a, b) {
+  var ta = normName_(a), tb = normName_(b); if (!ta.length || !tb.length) return false;
+  if (ta[0] !== tb[0]) return false;
+  var need = Math.min(3, ta.length, tb.length), common = ta.filter(function (t) { return tb.indexOf(t) >= 0; }).length;
+  return common >= need;
+}
+function randPw_() { var a = 'abcdefghjkmnpqrstuvwxyz23456789', o = ''; for (var i = 0; i < 16; i++) o += a.charAt(Math.floor(Math.random() * a.length)); return o; }
 function natDigits_(s) { return String(s || '').replace(/[٠-٩]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(d); }).replace(/[^0-9]/g, ''); }
 function last10_(s) { var d = natDigits_(s); return d.slice(-10); }
-function findStudentByNat_(nat, phone) {
+/* قائمة المدارس العامة (الاسم فقط) لاختيار المدرسة عند أول تسجيل */
+function publicSchools_() { return { ok: true, schools: allRows_(reg_(), 'schools').filter(function (x) { return !x.deleted; }).map(function (x) { return { id: x.id, name: x.name }; }) }; }
+/* بحث عن الطالب: رقم وطني + اسم مطابق + (رمز الطالب أو هاتف مسجّل). schoolId اختياري لتضييق البحث */
+function findStudentByNat_(nat, name, proof, schoolId) {
   nat = natDigits_(nat); if (nat.length < 8) return { err: 'رقم البطاقة الوطنية غير صحيح' };
-  var found = null, hasPhone = false;
+  if (!String(name || '').trim()) return { err: 'اكتب اسم الطالب كما في البطاقة' };
+  var proofS = String(proof || '').trim(); if (!proofS) return { err: 'أدخل رمز الطالب من المدرسة أو رقم هاتفك المسجّل لديها' };
+  var found = null, nameBad = false;
   allRows_(reg_(), 'schools').forEach(function (sc) {
-    if (found || sc.deleted) return;
+    if (found || sc.deleted || (schoolId && sc.id !== schoolId)) return;
     var ss; try { ss = schoolSS_(sc.id); } catch (e) { return; }
     allRows_(ss, 'students').forEach(function (st) {
       if (found || st.deleted || natDigits_(st.nationalId) !== nat) return;
+      if (!nameMatch_(name, st.name)) { nameBad = true; return; }
       found = { sid: sc.id, st: st };
     });
   });
-  if (!found) return { err: 'لم نجد طالباً بهذا الرقم. تأكد من الرقم أو راجع المدرسة' };
+  if (!found) return { err: nameBad ? 'الاسم لا يطابق قوائم المدرسة لهذا الرقم' : 'لم نجد طالباً بهذا الرقم في المدرسة المختارة. تأكد من الرقم أو راجع المدرسة' };
+  var okCode = String(found.st.code || '').trim().toUpperCase() === proofS.toUpperCase();
   var ph = (found.st.phones || []).map(last10_).filter(Boolean);
-  if (!ph.length) return { err: 'لم يُسجَّل هاتف لولي الأمر في المدرسة؛ اطلب من المدرسة رمز تفعيل' };
-  if (ph.indexOf(last10_(phone)) < 0) return { err: 'رقم الهاتف لا يطابق المسجّل في المدرسة لهذا الطالب' };
+  var okPhone = ph.length && /^[0-9٠-٩+\s]+$/.test(proofS) && ph.indexOf(last10_(proofS)) >= 0;
+  if (!okCode && !okPhone) return { err: 'رمز الطالب أو الهاتف غير مطابق لما في المدرسة' };
   return found;
 }
 function parentRegister_(req, u) {
@@ -332,7 +352,7 @@ function parentRegister_(req, u) {
     if (!/^[a-z0-9._-]{4,30}$/.test(un) && !/^0\d{9,10}$/.test(un)) return fail_('اسم المستخدم 4–30 حرفاً إنكليزياً أو أرقاماً (يُسمح بـ . _ -)');
     if (pw.length < 6) return fail_('كلمة المرور 6 أحرف على الأقل');
   }
-  var f = findStudentByNat_(nat, req.phone); if (f.err) { failed_(key); return fail_(f.err); }
+  var f = findStudentByNat_(nat, req.name || req.studentName, req.proof || req.phone, String(req.schoolId || '')); if (f.err) { failed_(key); return fail_(f.err); }
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     var ss = schoolSS_(f.sid), st = getRow_(ss, 'students', f.st.id);
@@ -340,17 +360,36 @@ function parentRegister_(req, u) {
     if (!u) {
       par = parentRow_(un);
       if (par) { if (hashPw_(pw, par.salt) !== par.hash) { failed_(key); return fail_('اسم المستخدم مستعمل. اختر اسماً آخر، أو أدخل كلمة مرور هذا الحساب إن كان لك'); } }
-      else { var salt = newSalt_(); par = { phone: un, salt: salt, hash: hashPw_(pw, salt), kids: [], name: st.guardian || '', contact: normPhone_(req.phone), created: Date.now() }; }
+      else { var salt = newSalt_(); par = { phone: un, salt: salt, hash: hashPw_(pw, salt), kids: [], name: st.guardian || '', contact: /^[0-9٠-٩+\s]+$/.test(String(req.phone || req.proof || '')) ? normPhone_(req.phone || req.proof) : '', created: Date.now() }; }
     }
     var isNew = !par.kids.some(function (k) { return k.sid === f.sid && k.studentId === st.id; });
     if (isNew) par.kids.push({ sid: f.sid, studentId: st.id });
     if (!par.name && st.guardian) par.name = st.guardian;
-    if (!par.contact) par.contact = normPhone_(req.phone);
+    if (!par.contact && /^[0-9٠-٩+\s]+$/.test(String(req.phone || req.proof || ''))) par.contact = normPhone_(req.phone || req.proof);
     parentPut_(par);
-    if (!st.parentLinked) { st.parentLinked = true; st.updatedAt = Date.now(); writeRecs_(ss, 'students', [st]); }
+    st.card = { nationalId: nat, name: String(req.name || req.studentName || '').trim(), source: 'manual', at: Date.now() };
+    st.parentLinked = true; st.updatedAt = Date.now(); writeRecs_(ss, 'students', [st]);
     if (isNew) { try { backfillInbox_(ss, f.sid, st, par); } catch (e) { } }
     okLogin_(key);
     return parentSession_(par);
+  } finally { lock.releaseLock(); }
+}
+function staffActivate_(req) {
+  var nat = natDigits_(req.nationalId), key = 'n:' + nat; throttle_(key);
+  var sid = String(req.schoolId || ''), un = String(req.username || '').trim(), pw = String(req.password || '');
+  if (!/^[A-Za-z0-9_.\-@]{3,40}$/.test(un)) return fail_('اسم المستخدم: أحرف إنكليزية وأرقام فقط (3–40)');
+  if (pw.length < 6) return fail_('كلمة المرور 6 أحرف على الأقل');
+  var c = creds_().filter(function (x) { return !x.deleted && x.pending && x.sid === sid && natDigits_(x.nationalId) === nat; })[0];
+  if (!c || !nameMatch_(req.name, c.name) || last10_(req.phone) !== last10_(c.phone)) { failed_(key); return fail_('البيانات لا تطابق قائمة الكادر في المدرسة، أو أن الحساب مفعّل مسبقاً. راجع إدارة المدرسة'); }
+  var other = credByName_(un); if (other && other.id !== c.id) return fail_('اسم المستخدم مستعمل، اختر غيره');
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    c.username = un; c.salt = newSalt_(); c.hash = hashPw_(pw, c.salt); c.pending = false; credPut_(c);
+    var ss = schoolSS_(sid), old = getRow_(ss, 'users', c.id) || { id: c.id, sid: sid, name: c.name, role: c.role };
+    old.username = un; old.pending = false; old.updatedAt = Date.now(); writeRecs_(ss, 'users', [old]);
+    okLogin_(key);
+    var now = Math.max(Date.now(), (c.revokedAt || 0) + 1);
+    return { ok: true, token: makeToken_({ u: c.id, iat: now, exp: now + TOKEN_DAYS * 864e5 }), user: userView_(c), vapid: CONFIG.VAPID_PUBLIC };
   } finally { lock.releaseLock(); }
 }
 function parentProfile_(req, u) {
@@ -725,9 +764,15 @@ function saveUserCore_(u, sid, user, pw) {
   var c = existing || { id: uid_('u'), salt: newSalt_(), hash: '' };
   if (existing && existing.role === 'principal' && u.role !== 'admin') throw new Error('تعديل مدير المدرسة من صلاحية مدير النظام');
   c.username = String(user.username).trim(); c.role = user.role; c.sid = sid || ''; c.name = String(user.name).trim(); c.phone = normPhone_(user.phone); c.title = String(user.title || '').slice(0, 30); c.deleted = false;
+  if (!existing && user.selfActivate) {
+    var nat0 = natDigits_(user.nationalId);
+    if (nat0.length < 8) throw new Error('رقم البطاقة الوطنية مطلوب للتفعيل الذاتي');
+    if (last10_(user.phone).length < 9) throw new Error('الهاتف مطلوب للتفعيل الذاتي');
+    c.pending = true; c.nationalId = nat0;
+  } else if (user.nationalId !== undefined && user.nationalId !== '') c.nationalId = natDigits_(user.nationalId);
   if (pw) { c.salt = newSalt_(); c.hash = hashPw_(String(pw), c.salt); }
   credPut_(c);
-  if (sid) writeRecs_(schoolSS_(sid), 'users', [{ id: c.id, sid: sid, name: c.name, username: c.username, role: c.role, title: c.title, phone: c.phone, updatedAt: Date.now(), deleted: false }]);
+  if (sid) writeRecs_(schoolSS_(sid), 'users', [{ id: c.id, sid: sid, name: c.name, username: c.username, role: c.role, title: c.title, phone: c.phone, pending: !!c.pending, updatedAt: Date.now(), deleted: false }]);
   return c;
 }
 function userSave_(req, u) {
@@ -744,8 +789,8 @@ function usersImport_(req, u) {
     (req.users || []).slice(0, 300).forEach(function (x, i) {
       try {
         var ex = credByName_(x.username);
-        if (ex && ex.sid === sid) saveUserCore_(u, sid, { id: ex.id, name: x.name, username: x.username, role: x.role, title: x.title, phone: x.phone }, x.password || null);
-        else saveUserCore_(u, sid, { name: x.name, username: x.username, role: x.role, title: x.title, phone: x.phone }, x.password);
+        if (ex && ex.sid === sid) saveUserCore_(u, sid, { id: ex.id, name: x.name, username: x.username, role: x.role, title: x.title, phone: x.phone, nationalId: x.nationalId }, x.password || null);
+        else saveUserCore_(u, sid, { name: x.name, username: x.username, role: x.role, title: x.title, phone: x.phone, nationalId: x.nationalId, selfActivate: !!x.selfActivate }, x.selfActivate ? randPw_() : x.password);
         done++;
       } catch (e) { errors.push('صف ' + (i + 1) + ' (' + x.username + '): ' + e.message); }
     });
