@@ -33,7 +33,7 @@ reg('structure', {
 });
 
 /* ================= الطلبة ================= */
-const STU_HEAD = ['الاسم', 'رقم الطالب', 'الصف', 'الشعبة', 'الجنس', 'اسم ولي الأمر', 'هاتف ولي الأمر', 'هاتف آخر', 'تاريخ الميلاد', 'العنوان'];
+const STU_HEAD = ['الاسم', 'رقم الطالب', 'الصف', 'الشعبة', 'الجنس', 'اسم ولي الأمر', 'هاتف ولي الأمر', 'هاتف آخر', 'تاريخ الميلاد', 'العنوان', 'رقم البطاقة الوطنية للطالب'];
 function nextStudentCode() {
   const key = (school() || {}).key || 'S', yy = String(new Date().getFullYear()).slice(2);
   let mx = 0; live('students').forEach(s => { const m = String(s.code).match(/(\d+)$/); if (m && String(s.code).startsWith(key + yy)) mx = Math.max(mx, +m[1].slice(-4)); });
@@ -43,7 +43,7 @@ function studentFields(s) {
   const secs = live('sections').sort((a, b) => sectionName(a.id).localeCompare(sectionName(b.id), 'ar'));
   s = s || {};
   return [{ k: 'name', label: 'اسم الطالب', value: s.name, req: 1 }, { k: 'code', label: 'رقم الطالب', value: s.code || nextStudentCode(), req: 1 }, { k: 'sectionId', label: 'الصف والشعبة', type: 'select', value: s.sectionId || qparams().get('sec') || '', options: secs.map(x => [x.id, sectionName(x.id)]), req: 1 },
-    { k: 'gender', label: 'الجنس', type: 'select', value: s.gender || 'm', options: [['m', 'ذكر'], ['f', 'أنثى']] }, { k: 'guardian', label: 'اسم ولي الأمر', value: s.guardian }, { k: 'phone', label: 'هاتف ولي الأمر', type: 'tel', value: (s.phones || [])[0] }, { k: 'phone2', label: 'هاتف آخر', type: 'tel', value: (s.phones || [])[1] },
+    { k: 'gender', label: 'الجنس', type: 'select', value: s.gender || 'm', options: [['m', 'ذكر'], ['f', 'أنثى']] }, { k: 'guardian', label: 'اسم ولي الأمر', value: s.guardian }, { k: 'nationalId', label: 'رقم البطاقة الوطنية للطالب (يستخدمه ولي الأمر للتسجيل)', value: s.nationalId, hint: 'اختياري، لكنه يسمح لولي الأمر بإنشاء حسابه بنفسه' }, { k: 'phone', label: 'هاتف ولي الأمر (يجب أن يطابق ما يكتبه ولي الأمر عند التسجيل)', type: 'tel', value: (s.phones || [])[0] }, { k: 'phone2', label: 'هاتف آخر', type: 'tel', value: (s.phones || [])[1] },
     { k: 'birth', label: 'تاريخ الميلاد', type: 'date', value: s.birth }, { k: 'address', label: 'العنوان', value: s.address }, { k: 'cardCode', label: 'رمز البطاقة (RFID) — اختياري', value: s.cardCode, hint: 'يمكن مسح البطاقة بالقارئ داخل الحقل' }, { k: 'photoFile', label: 'صورة الطالب', type: 'file', capture: false }];
 }
 async function saveStudent(v, old) {
@@ -51,7 +51,7 @@ async function saveStudent(v, old) {
   if (live('students').some(x => x.code === code && (!old || x.id !== old.id))) throw new Error('رقم الطالب مستخدم');
   if (v.cardCode && live('students').some(x => x.cardCode === v.cardCode && (!old || x.id !== old.id))) throw new Error('رمز البطاقة مستخدم لطالب آخر');
   const photo = v.photoFile ? await shrinkImage(v.photoFile, 120, .7, 12000, true) : null;
-  const rec = Object.assign({ id: uid('stu'), status: 'active' }, old || {}, { name: v.name, code, sectionId: v.sectionId, gender: v.gender, guardian: v.guardian, phones: [normPhone(v.phone), normPhone(v.phone2)].filter(Boolean), birth: v.birth, address: v.address, cardCode: v.cardCode });
+  const rec = Object.assign({ id: uid('stu'), status: 'active' }, old || {}, { name: v.name, code, sectionId: v.sectionId, gender: v.gender, guardian: v.guardian, phones: [normPhone(v.phone), normPhone(v.phone2)].filter(Boolean), birth: v.birth, address: v.address, cardCode: v.cardCode, nationalId: toEnDigits(String(v.nationalId || '')).replace(/\D/g, '') });
   if (photo) rec.photo = photo;
   await saveRec('students', rec); return rec;
 }
@@ -75,7 +75,7 @@ reg('students', {
       onOpen: (ov, close) => { if (!s) return; $('#stLeft', ov).onclick = async () => { await saveRec('students', Object.assign({}, s, { status: s.status === 'left' ? 'active' : 'left' })); close(); }; $('#stDel', ov).onclick = async () => { if (await confirmBox('حذف الطالب «' + s.name + '» نهائياً من القوائم؟', 'حذف', true)) { await removeRec('students', s); audit('students', s.id, 'delete', s.name); close(); } }; } });
     if (canEdit) {
       $('#addStu').onclick = () => editStudent(null);
-      $('#tplStu').onclick = () => exportXlsx('قالب استيراد الطلبة', [{ name: 'الطلبة', rows: [STU_HEAD, ['محمد علي حسن', '', secs[0] ? gradeName(get('sections', secs[0].id).gradeId) : 'الأول الابتدائي', 'أ', 'ذكر', 'علي حسن', '07701234567', '', '2016-05-01', 'النجف']], widths: [28, 14, 22, 10, 8, 24, 16, 16, 14, 24] }]);
+      $('#tplStu').onclick = () => exportXlsx('قالب استيراد الطلبة', [{ name: 'الطلبة', rows: [STU_HEAD, ['محمد علي حسن', '', secs[0] ? gradeName(get('sections', secs[0].id).gradeId) : 'الأول الابتدائي', 'أ', 'ذكر', 'علي حسن', '07701234567', '', '2016-05-01', 'النجف', '201612345678']], widths: [28, 14, 22, 10, 8, 24, 16, 16, 14, 24, 22] }]);
       $('#impStu').onclick = () => importStudents();
     }
     const ex = $('#expStu'); if (ex) ex.onclick = () => { const sec = $('#fSec').value; const rows = live('students').filter(s => (!sec || s.sectionId === sec)).sort((a, b) => sectionName(a.sectionId).localeCompare(sectionName(b.sectionId), 'ar') || byName(a, b)); exportXlsx('الطلبة', [{ name: 'الطلبة', rows: [STU_HEAD].concat(rows.map(s => { const c = get('sections', s.sectionId) || {}; return [s.name, s.code, gradeName(c.gradeId), c.name || '', s.gender === 'f' ? 'أنثى' : 'ذكر', s.guardian || '', (s.phones || [])[0] || '', (s.phones || [])[1] || '', s.birth || '', s.address || '']; })), widths: [28, 14, 22, 10, 8, 24, 16, 16, 14, 24] }]); };
@@ -90,13 +90,13 @@ function importStudents() {
       const errs = [], recs = [], newSecs = [], codes = new Set(live('students').map(s => s.code));
       const gmap = {}; live('grades').forEach(g => gmap[qNorm(g.name)] = g);
       rows.forEach((r, i) => {
-        const [name, code0, gname, sname, gen, guard, ph1, ph2, birth, addr] = r.map(x => String(x == null ? '' : x).trim());
+        const [name, code0, gname, sname, gen, guard, ph1, ph2, birth, addr, natId] = r.map(x => String(x == null ? '' : x).trim());
         if (!name) return; const g = gmap[qNorm(gname)]; if (!g) { errs.push('صف ' + (i + 2) + ': الصف «' + gname + '» غير موجود'); return; }
         let sec = live('sections').concat(newSecs).find(s => s.gradeId === g.id && qNorm(s.name) === qNorm(sname || 'أ'));
         if (!sec) { sec = { id: uid('sc'), gradeId: g.id, name: sname || 'أ', order: 9 }; newSecs.push(sec); }
         let code = code0 || ''; if (!code) { do { code = nextStudentCode(); const n = +code.slice(-4) + recs.length + 1; code = code.slice(0, -4) + String(n).padStart(4, '0'); } while (codes.has(code)); }
         if (codes.has(code)) { errs.push('صف ' + (i + 2) + ': الرقم ' + code + ' مكرر'); return; } codes.add(code);
-        recs.push({ id: uid('stu'), name, code, sectionId: sec.id, gender: /أنث|f/i.test(gen) ? 'f' : 'm', guardian: guard, phones: [normPhone(ph1), normPhone(ph2)].filter(Boolean), birth: toEnDigits(birth), address: addr, status: 'active' });
+        recs.push({ id: uid('stu'), name, code, sectionId: sec.id, gender: /أنث|f/i.test(gen) ? 'f' : 'm', guardian: guard, phones: [normPhone(ph1), normPhone(ph2)].filter(Boolean), birth: toEnDigits(birth), address: addr, nationalId: toEnDigits(natId || '').replace(/\D/g, ''), status: 'active' });
       });
       if (newSecs.length) await saveRecs('sections', newSecs);
       if (recs.length) await saveRecs('students', recs);

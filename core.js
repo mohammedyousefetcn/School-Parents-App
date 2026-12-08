@@ -115,9 +115,14 @@ async function login(username, password) {
   if (!res.ok) throw new Error(res.error || 'فشل الدخول');
   await applyLogin(res);
 }
-async function parentLogin(phone, password) {
-  const res = await api('parentLogin', { phone, password });
+async function parentLogin(username, password) {
+  const res = await api('parentLogin', { username, password });
   if (!res.ok) throw new Error(res.error || 'فشل الدخول');
+  await applyLogin(res);
+}
+async function parentRegister(f) {
+  const res = await api('parentRegister', f);
+  if (!res.ok) throw new Error(res.error || 'تعذّر إنشاء الحساب');
   await applyLogin(res);
 }
 async function parentActivate(phone, code, password) {

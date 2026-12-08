@@ -59,6 +59,7 @@ function route_(req) {
   if (a === 'login') return login_(req);
   if (a === 'parentLogin') return parentLogin_(req);
   if (a === 'parentActivate') return parentActivate_(req);
+  if (a === 'parentRegister') return parentRegister_(req, null);
   var u = auth_(req.token);
   if (!u) return fail_('انتهت الجلسة، سجّل الدخول من جديد', 'auth');
   switch (a) {
@@ -72,6 +73,8 @@ function route_(req) {
     case 'forceLogout': return forceLogout_(req, u);
     case 'genCodes': return genCodes_(req, u);
     case 'getCodes': return getCodes_(req, u);
+    case 'parentAddKid': if (u.role !== 'parent') return fail_('غير مصرّح'); return parentRegister_(req, u);
+    case 'parentProfile': if (u.role !== 'parent') return fail_('غير مصرّح'); return parentProfile_(req, u);
     case 'uploadPhoto': return uploadPhoto_(req, u);
     case 'getPhoto': return getPhoto_(req, u);
     case 'pushSubscribe': return pushSubscribe_(req, u);
@@ -255,7 +258,7 @@ function auth_(token) {
   var p = readToken_(token); if (!p) return null;
   if (String(p.u).charAt(0) === 'p' && p.r === 'parent') {
     var par = parentRow_(p.ph); if (!par || par.revokedAt >= p.iat) return null;
-    return { id: p.u, role: 'parent', name: par.name || par.phone, phone: par.phone, kids: par.kids, sid: '' };
+    return { id: p.u, role: 'parent', name: par.name || par.phone, phone: par.phone, username: par.phone, contact: par.contact || '', kids: par.kids, sid: '' };
   }
   var c = credById_(p.u); if (!c || c.deleted || c.revokedAt >= p.iat) return null;
   var u = userView_(c); return u;
@@ -271,29 +274,95 @@ function changePassword_(req, u) {
 }
 
 /* ---------- أولياء الأمور ---------- */
-var PAR_HEAD = ['phone', 'hash', 'salt', 'revokedAt', 'kids', 'name', 'created'];
+var PAR_HEAD = ['phone', 'hash', 'salt', 'revokedAt', 'kids', 'name', 'created', 'contact'];
 function parSheet_() { return sheet_(reg_(), 'Parents', PAR_HEAD); }
 function parents_() {
   if (CTX.parents) return CTX.parents;
   var sh = parSheet_(), n = lastRow_(sh) - 1, list = [];
-  if (n > 0) sh.getRange(2, 1, n, PAR_HEAD.length).getValues().forEach(function (r, i) { var kids = []; try { kids = JSON.parse(r[4] || '[]'); } catch (e) { } list.push({ phone: String(r[0]), hash: r[1], salt: r[2], revokedAt: Number(r[3]) || 0, kids: kids, name: r[5], created: r[6], row: i + 2 }); });
+  if (n > 0) sh.getRange(2, 1, n, PAR_HEAD.length).getValues().forEach(function (r, i) { var kids = []; try { kids = JSON.parse(r[4] || '[]'); } catch (e) { } list.push({ phone: String(r[0]), hash: r[1], salt: r[2], revokedAt: Number(r[3]) || 0, kids: kids, name: r[5], created: r[6], contact: String(r[7] || ''), row: i + 2 }); });
   CTX.parents = list; return list;
 }
 function parentRow_(phone) { phone = String(phone); return parents_().filter(function (p) { return p.phone === phone; })[0] || null; }
 function parentPut_(p) {
-  var sh = parSheet_(), row = [p.phone, p.hash, p.salt, p.revokedAt || 0, JSON.stringify(p.kids || []), p.name || '', p.created || Date.now()];
+  var sh = parSheet_(), row = [p.phone, p.hash, p.salt, p.revokedAt || 0, JSON.stringify(p.kids || []), p.name || '', p.created || Date.now(), p.contact || ''];
   if (p.row) sh.getRange(p.row, 1, 1, PAR_HEAD.length).setValues([row]); else { var r = lastRow_(sh) + 1; sh.getRange(r, 1, 1, PAR_HEAD.length).setValues([row]); p.row = r; }
   CTX.parents = null;
 }
 function parentSession_(par) {
   var now = Math.max(Date.now(), (par.revokedAt || 0) + 1);
-  return { ok: true, token: makeToken_({ u: 'p' + par.phone, r: 'parent', ph: par.phone, iat: now, exp: now + PARENT_TOKEN_DAYS * 864e5 }), user: { id: 'p' + par.phone, role: 'parent', name: par.name || par.phone, phone: par.phone, kids: par.kids, sid: '' }, vapid: CONFIG.VAPID_PUBLIC };
+  return { ok: true, token: makeToken_({ u: 'p' + par.phone, r: 'parent', ph: par.phone, iat: now, exp: now + PARENT_TOKEN_DAYS * 864e5 }), user: { id: 'p' + par.phone, role: 'parent', name: par.name || par.phone, phone: par.contact || '', username: par.phone, kids: par.kids, sid: '' }, vapid: CONFIG.VAPID_PUBLIC };
+}
+/* اسم مستخدم ولي الأمر: أرقام فقط = رقم هاتف (توافق مع الحسابات القديمة)، وإلا أحرف إنكليزية/أرقام/. _ - */
+function normUser_(s) {
+  s = String(s || '').trim().replace(/[٠-٩]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(d); });
+  if (/^[0-9+\s]+$/.test(s)) return normPhone_(s);
+  return s.toLowerCase();
 }
 function parentLogin_(req) {
-  var phone = normPhone_(req.phone), key = 'p:' + phone; throttle_(key);
-  var par = parentRow_(phone);
-  if (!par || hashPw_(String(req.password || ''), par.salt) !== par.hash) { failed_(key); return fail_('رقم الهاتف أو كلمة المرور غير صحيحة'); }
+  var un = normUser_(req.username || req.phone), key = 'p:' + un; throttle_(key);
+  var par = parentRow_(un);
+  if (!par || hashPw_(String(req.password || ''), par.salt) !== par.hash) { failed_(key); return fail_('اسم المستخدم أو كلمة المرور غير صحيحة'); }
   okLogin_(key); return parentSession_(par);
+}
+/* بحث عن الطالب برقم بطاقته الوطنية في كل المدارس + تحقق من الهاتف المسجّل لدى المدرسة */
+function natDigits_(s) { return String(s || '').replace(/[٠-٩]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(d); }).replace(/[^0-9]/g, ''); }
+function last10_(s) { var d = natDigits_(s); return d.slice(-10); }
+function findStudentByNat_(nat, phone) {
+  nat = natDigits_(nat); if (nat.length < 8) return { err: 'رقم البطاقة الوطنية غير صحيح' };
+  var found = null, hasPhone = false;
+  allRows_(reg_(), 'schools').forEach(function (sc) {
+    if (found || sc.deleted) return;
+    var ss; try { ss = schoolSS_(sc.id); } catch (e) { return; }
+    allRows_(ss, 'students').forEach(function (st) {
+      if (found || st.deleted || natDigits_(st.nationalId) !== nat) return;
+      found = { sid: sc.id, st: st };
+    });
+  });
+  if (!found) return { err: 'لم نجد طالباً بهذا الرقم. تأكد من الرقم أو راجع المدرسة' };
+  var ph = (found.st.phones || []).map(last10_).filter(Boolean);
+  if (!ph.length) return { err: 'لم يُسجَّل هاتف لولي الأمر في المدرسة؛ اطلب من المدرسة رمز تفعيل' };
+  if (ph.indexOf(last10_(phone)) < 0) return { err: 'رقم الهاتف لا يطابق المسجّل في المدرسة لهذا الطالب' };
+  return found;
+}
+function parentRegister_(req, u) {
+  var nat = natDigits_(req.nationalId), key = 'n:' + nat; throttle_(key);
+  var un, pw = String(req.password || ''), par = u ? parentRow_(u.phone) : null;
+  if (!u) {
+    un = normUser_(req.username);
+    if (!/^[a-z0-9._-]{4,30}$/.test(un) && !/^0\d{9,10}$/.test(un)) return fail_('اسم المستخدم 4–30 حرفاً إنكليزياً أو أرقاماً (يُسمح بـ . _ -)');
+    if (pw.length < 6) return fail_('كلمة المرور 6 أحرف على الأقل');
+  }
+  var f = findStudentByNat_(nat, req.phone); if (f.err) { failed_(key); return fail_(f.err); }
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var ss = schoolSS_(f.sid), st = getRow_(ss, 'students', f.st.id);
+    if (!st || st.deleted) return fail_('الطالب غير موجود');
+    if (!u) {
+      par = parentRow_(un);
+      if (par) { if (hashPw_(pw, par.salt) !== par.hash) { failed_(key); return fail_('اسم المستخدم مستعمل. اختر اسماً آخر، أو أدخل كلمة مرور هذا الحساب إن كان لك'); } }
+      else { var salt = newSalt_(); par = { phone: un, salt: salt, hash: hashPw_(pw, salt), kids: [], name: st.guardian || '', contact: normPhone_(req.phone), created: Date.now() }; }
+    }
+    var isNew = !par.kids.some(function (k) { return k.sid === f.sid && k.studentId === st.id; });
+    if (isNew) par.kids.push({ sid: f.sid, studentId: st.id });
+    if (!par.name && st.guardian) par.name = st.guardian;
+    if (!par.contact) par.contact = normPhone_(req.phone);
+    parentPut_(par);
+    if (!st.parentLinked) { st.parentLinked = true; st.updatedAt = Date.now(); writeRecs_(ss, 'students', [st]); }
+    if (isNew) { try { backfillInbox_(ss, f.sid, st, par); } catch (e) { } }
+    okLogin_(key);
+    return parentSession_(par);
+  } finally { lock.releaseLock(); }
+}
+function parentProfile_(req, u) {
+  var par = parentRow_(u.phone); if (!par) return fail_('الحساب غير موجود');
+  if (req.name !== undefined) par.name = String(req.name || '').trim().slice(0, 60);
+  if (req.contact !== undefined) { var c = normPhone_(req.contact); if (c && !/^0\d{9,10}$/.test(c)) return fail_('رقم الهاتف غير صالح'); par.contact = c; }
+  if (req.newPassword) {
+    if (String(req.newPassword).length < 6) return fail_('كلمة المرور 6 أحرف على الأقل');
+    if (hashPw_(String(req.oldPassword || ''), par.salt) !== par.hash) return fail_('كلمة المرور الحالية غير صحيحة');
+    par.salt = newSalt_(); par.hash = hashPw_(String(req.newPassword), par.salt);
+  }
+  parentPut_(par); return parentSession_(par);
 }
 var CODES_HEAD = ['code', 'sid', 'studentId', 'uses', 'max', 'created'];
 function codesSheet_() { return sheet_(reg_(), 'Codes', CODES_HEAD); }
@@ -315,7 +384,7 @@ function parentActivate_(req) {
     if (!st || st.deleted) return fail_('الطالب غير موجود');
     var par = parentRow_(phone);
     if (par) { if (hashPw_(pw, par.salt) !== par.hash) { failed_(key); return fail_('رقم الهاتف مسجّل مسبقاً؛ أدخل كلمة مرور حسابك الحالي لربط الابن/الابنة'); } }
-    else { var salt = newSalt_(); par = { phone: phone, salt: salt, hash: hashPw_(pw, salt), kids: [], name: st.guardian || '', created: Date.now() }; }
+    else { var salt = newSalt_(); par = { phone: phone, salt: salt, hash: hashPw_(pw, salt), kids: [], name: st.guardian || '', contact: phone, created: Date.now() }; }
     var isNew = !par.kids.some(function (k) { return k.sid === cd.sid && k.studentId === cd.studentId; });
     if (isNew) par.kids.push({ sid: cd.sid, studentId: cd.studentId });
     if (!par.name && st.guardian) par.name = st.guardian;
@@ -525,7 +594,7 @@ function pullParent_(sc, u, since, ss, meta, out) {
   var secs = allRows_(ss, 'sections').filter(function (s) { return secIds[s.id]; });
   secs.forEach(function (s) { gradeIds[s.gradeId] = 1; });
   // جداول صغيرة تُرسل كاملة دائماً لضمان ربط الأبناء الجدد
-  out.students = stu.map(function (s) { var c = JSON.parse(JSON.stringify(s)); delete c.cardCode; return c; });
+  out.students = stu.map(function (s) { var c = JSON.parse(JSON.stringify(s)); delete c.cardCode; delete c.nationalId; return c; });
   out.sections = secs;
   out.grades = allRows_(ss, 'grades').filter(function (g) { return gradeIds[g.id]; });
   out.subjects = allRows_(ss, 'subjects');

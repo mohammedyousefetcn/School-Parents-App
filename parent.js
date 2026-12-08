@@ -10,8 +10,9 @@ function selKid() {
   return pick.st;
 }
 function kidBar() {
-  const ks = kids(); if (ks.length < 2) return '';
-  return `<div class="kidbar">${ks.map(x => `<button class="chip${x.k.studentId === _kid ? ' on' : ''}" data-kid="${x.k.studentId}">${esc(x.st.name.split(' ')[0])}</button>`).join('')}</div>`;
+  const ks = kids(); if (!ks.length) return '';
+  const nm = x => { const w = x.st.name.split(' '); return ks.filter(y => y.st.name.split(' ')[0] === w[0]).length > 1 ? w.slice(0, 2).join(' ') : w[0]; };
+  return `<div class="kidbar">${ks.map(x => `<button class="chip${x.k.studentId === _kid ? ' on' : ''}" data-kid="${x.k.studentId}">${esc(nm(x))}</button>`).join('')}<a class="chip sec" href="#/p-account">+ إضافة طالب</a></div>`;
 }
 function bindKidBar(m) { $$('[data-kid]', m).forEach(b => b.onclick = () => { _kid = b.dataset.kid; try { localStorage.setItem('par_kid', _kid); } catch (e) { } const k = ((me() || {}).kids || []).find(x => x.studentId === _kid); if (k) setCur(k.sid); renderShell(); render(); }); }
 const pAttOf = id => live('pAtt').filter(a => a.studentId === id).sort((a, b) => b.date.localeCompare(a.date) || a.period - b.period);
@@ -98,4 +99,18 @@ pg('p-inbox', 'الإشعارات', (b, s) => {
   const list = live('inbox').sort((a, c) => c.ts - a.ts).slice(0, 80);
   b.innerHTML = `<div class="card" id="pushCard2"></div>` + (list.length ? list.map(i => `<div class="card"><b>${esc(i.title)}</b> <span class="muted">${esc(new Date(i.ts).toLocaleString('ar-IQ'))}</span><div>${esc(i.body)}</div></div>`).join('') : '<div class="card empty">لا إشعارات</div>');
   pushCard($('#pushCard2', b));
+}, false);
+
+/* حسابي: تحديث البيانات وإضافة طالب آخر بنفس الحساب */
+pg('p-account', 'حسابي', (b, s) => {
+  const u = me();
+  b.innerHTML = `<div class="card"><h2>بياناتي</h2><p class="muted">اسم المستخدم: <b dir="ltr">${esc(u.username || u.phone || '')}</b></p>
+  <form id="prf"><label class="f">الاسم<input id="prn" value="${esc(u.name || '')}"></label><label class="f">رقم الهاتف<input id="prc" inputmode="tel" dir="ltr" value="${esc(u.phone || '')}"></label><button class="btn">حفظ</button></form></div>
+  <div class="card"><h2>تغيير كلمة المرور</h2><form id="ppf"><label class="f">كلمة المرور الحالية<input id="pop" type="password" autocomplete="current-password" required></label><label class="f">كلمة المرور الجديدة (6 أحرف فأكثر)<input id="pnp" type="password" autocomplete="new-password" required></label><button class="btn">تغيير</button></form></div>
+  <div class="card"><h2>إضافة طالب/ة آخر بنفس الحساب</h2><p class="muted">أدخل رقم البطاقة الوطنية للطالب ورقم هاتفك المسجّل لدى مدرسته، وسيظهر بجانب أبنائك ويمكنك التنقل بينهم.</p>
+  <form id="pak"><label class="f">رقم البطاقة الوطنية للطالب/ة<input id="pan" inputmode="numeric" dir="ltr" required></label><label class="f">رقم هاتفك المسجّل لدى المدرسة<input id="pap" inputmode="tel" dir="ltr" required></label><button class="btn">إضافة</button></form></div>`;
+  const done = async (res, msg) => { if (!res.ok) throw new Error(res.error || 'تعذّر الحفظ'); await applyLogin(res); toast(msg); };
+  $('#prf', b).onsubmit = async e => { e.preventDefault(); try { await done(await api('parentProfile', { name: $('#prn', b).value, contact: normPhone($('#prc', b).value) }), 'تم الحفظ'); } catch (er) { toast(er.message, true); } };
+  $('#ppf', b).onsubmit = async e => { e.preventDefault(); try { await done(await api('parentProfile', { oldPassword: $('#pop', b).value, newPassword: $('#pnp', b).value }), 'تم تغيير كلمة المرور'); $('#ppf', b).reset(); } catch (er) { toast(er.message, true); } };
+  $('#pak', b).onsubmit = async e => { e.preventDefault(); try { const n = (me().kids || []).length; await done(await api('parentAddKid', { nationalId: toEnDigits($('#pan', b).value), phone: normPhone($('#pap', b).value) }), 'أُضيف الطالب'); if ((me().kids || []).length > n) { const k = me().kids[me().kids.length - 1]; _kid = k.studentId; setCur(k.sid); renderShell(); go('p-home'); } } catch (er) { toast(er.message, true); } };
 }, false);
