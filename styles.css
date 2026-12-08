@@ -138,3 +138,51 @@ input[type=color]{padding:2px!important;height:40px}
 .checks{display:flex;flex-wrap:wrap;gap:6px 14px;padding:8px;border:1px solid var(--bd);border-radius:8px;background:#fff}
 .checks .chk{display:flex;align-items:center;gap:6px;margin:0}
 .mbody .f{display:block}
+
+/* ===== توافق الأبعاد مع جميع الأجهزة ===== */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;overflow-x:hidden}
+body{overflow-x:hidden;min-height:100vh;min-height:100dvh}
+.shell{min-height:100vh;min-height:100dvh}
+.side{height:100vh;height:100dvh;padding-bottom:max(12px,env(safe-area-inset-bottom))}
+.top{padding-top:max(10px,env(safe-area-inset-top));padding-inline:max(14px,env(safe-area-inset-left),env(safe-area-inset-right));flex-wrap:nowrap;min-width:0}
+.top h1{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.top>*{flex-shrink:0}.top>h1{flex-shrink:1}
+.top .btn,.sync{white-space:nowrap}
+#userBtn{max-width:9em;overflow:hidden;text-overflow:ellipsis}
+.btn,.tabs>*,.filters>*,#menuBtn{min-height:38px}
+#menuBtn{min-width:38px}
+main{padding-inline:max(16px,env(safe-area-inset-left),env(safe-area-inset-right));overflow-wrap:anywhere}
+.row>*,.filters>*{min-width:0}
+.tabs{overflow-x:auto;flex-wrap:nowrap;scrollbar-width:thin;-webkit-overflow-scrolling:touch}
+.tabs>*{flex-shrink:0;white-space:nowrap}
+@media(min-width:1280px){main{max-width:1280px}}
+@media(min-width:1700px){main{max-width:1500px}.side{width:260px}}
+@media(max-width:860px){
+ .top{gap:6px}
+ .top h1{font-size:1rem}
+ .top .btn.sm{padding:5px 9px;font-size:.8rem}
+ #syncTxt{display:none}
+ .sync{padding:6px 8px}
+ .kpis{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
+ .grid.schools{grid-template-columns:1fr}
+ .modal,.modal.wide{max-width:100%}
+ table{font-size:.88rem}
+}
+@media(max-width:480px){
+ body{font-size:15px}
+ .top{padding-inline:8px;gap:4px}
+ #backGroup{font-size:0;padding:5px 8px}#backGroup::before{content:"↩";font-size:1rem}
+ #layBtn{font-size:0;padding:5px 8px}#layBtn::before{content:"🧩";font-size:1rem}
+ #userBtn{max-width:5.5em}
+ main{padding:10px 10px}
+ .card{padding:11px;border-radius:10px}
+ .kpis{grid-template-columns:1fr 1fr;gap:8px}
+ .kpi b{font-size:1.35rem}
+ .row.end .btn,.row .btn{flex:1 1 auto}
+ th,td{padding:6px 5px}
+ .filters>*{flex:1 1 100%}
+}
+@media(max-width:340px){.kpis{grid-template-columns:1fr}.top h1{font-size:.92rem}#userBtn{max-width:4em}}
+@media(max-height:480px) and (orientation:landscape){.modal{max-height:calc(100dvh - 10px)}.side{overflow-y:auto}}
+@media(hover:none){.btn:hover{background:var(--p)}.btn.ghost:hover{background:#fff}}
+.kpis,.grid{margin-bottom:14px}
