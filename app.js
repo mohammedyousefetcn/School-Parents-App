@@ -50,7 +50,7 @@ function renderShell() {
   const brandName = s ? s.name : (groupSettings().name || CFG.APP_NAME), logo = s ? s.logo : groupSettings().logo;
   $('#app').innerHTML = `<div class="shell"><nav class="side" id="side"><div class="brand">${logo ? `<img class="blogo" src="${logo}">` : '<div class="blogo ph0">🎓</div>'}<div>${esc(brandName)}<small>${s ? esc(SCHOOL_TYPES[s.type] + ' — ' + GENDERS[s.gender || 'mixed']) : esc(userTitle(u))}</small></div></div>${navItems().map(n => `<a data-nav="${n[0]}" href="#/${n[0]}"><span class="ic">${n[1]}</span> ${esc(n[2])}</a>`).join('')}</nav>
   <div class="content"><header class="top"><button id="menuBtn" aria-label="القائمة">☰</button><h1 id="pageTitle"></h1>${isAdmin() && state.cur ? '<button class="btn ghost sm" id="backGroup">↩ كل المدارس</button>' : ''}<span class="sync" id="syncBadge" title="مزامنة الآن"><span class="dot" id="syncDot"></span><span id="syncTxt"></span></span><button class="btn ghost sm" id="userBtn">${esc(u.name)}</button></header>
-  <main id="main"></main><footer class="foot"><div class="by">بواسطة ${esc((s && s.credit) || CFG.DESIGNER)}</div><div class="fine"><div>تصميم وتطوير: ${esc(CFG.SUPERVISOR)}</div><div dir="ltr">${esc(CFG.SUPERVISOR_EMAIL)} · ${esc(CFG.SUPERVISOR_PHONE)}</div></div><div class="fine">الإصدار ${esc(CFG.VERSION)}</div></footer></div></div>`;
+  <main id="main"></main><footer class="foot"><div class="by">بواسطة ${esc((s && s.credit) || CFG.DESIGNER)}</div><div class="fine">${devHtml(s)}</div><div class="fine">الإصدار ${esc(CFG.VERSION)}</div></footer></div></div>`;
   $('#menuBtn').onclick = () => $('#side').classList.toggle('open');
   $('#side').onclick = e => { if (e.target.closest('a')) $('#side').classList.remove('open'); };
   $('#syncBadge').onclick = () => syncNow();
@@ -113,7 +113,7 @@ window.addEventListener('hashchange', () => { if (state.user) render(); });
 async function renderLogin() {
   $('#app').innerHTML = `<div class="login"><div class="card"><div class="lbrand">🎓<h2>${esc(CFG.APP_NAME)}</h2></div>
   <div class="tabs"><button class="tab on" data-t="staff">الكادر</button><button class="tab" data-t="parent">ولي الأمر</button></div>
-  <div id="lbox"></div><p class="muted" id="lmsg"></p></div><div class="foot"><div class="by">بواسطة ${esc(CFG.DESIGNER)}</div><div class="fine"><div>تصميم وتطوير: ${esc(CFG.SUPERVISOR)}</div><div dir="ltr">${esc(CFG.SUPERVISOR_EMAIL)} · ${esc(CFG.SUPERVISOR_PHONE)}</div></div></div></div>`;
+  <div id="lbox"></div><p class="muted" id="lmsg"></p></div><div class="foot"><div class="by">بواسطة ${esc(CFG.DESIGNER)}</div><div class="fine">${devHtml(null)}</div></div></div>`;
   const box = $('#lbox');
   const show = t => {
     $$('.tab').forEach(b => b.classList.toggle('on', b.dataset.t === t));

@@ -118,3 +118,9 @@ function shrinkImage(file, maxDim = 480, quality = 0.7, maxChars = 140000, squar
 }
 const avatar = (st, sz = 36) => st && st.photo ? `<img class="av" style="width:${sz}px;height:${sz}px" src="${st.photo}">` : `<span class="av ph0" style="width:${sz}px;height:${sz}px;line-height:${sz}px">${esc(((st && st.name) || '؟').trim()[0] || '؟')}</span>`;
 const download = (name, text, type) => saveBlob(name, new Blob([text], { type: type || 'text/plain' }));
+
+/* سطر «تصميم وتطوير» وبيانات التواصل: قابلان للتعديل لكل مدرسة من «هوية المدرسة» */
+function devHtml(s) {
+  const n = (s && s.devName) || CFG.SUPERVISOR, c = (s && s.devContact) || (CFG.SUPERVISOR_EMAIL + ' · ' + CFG.SUPERVISOR_PHONE);
+  return `<div>تصميم وتطوير: ${esc(n)}</div><div dir="ltr">${esc(c)}</div>`;
+}

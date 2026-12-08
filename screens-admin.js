@@ -21,6 +21,8 @@ function schoolFields(s, isNew) {
     { k: 'principalName', label: 'اسم مدير/ة المدرسة (للطباعة)', value: s.principalName }, { k: 'phone', label: 'هاتف المدرسة', type: 'tel', value: s.phone }, { k: 'address', label: 'العنوان', value: s.address },
     { k: 'motto', label: 'عبارة تظهر في الترويسات (اختياري)', value: s.motto },
     { k: 'credit', label: 'الاسم الذي يظهر أسفل الصفحات بصيغة «بواسطة …» (اختياري، يختلف لكل مدرسة)', value: s.credit },
+    { k: 'devName', label: 'اسم «تصميم وتطوير» (اختياري)', value: s.devName, placeholder: CFG.SUPERVISOR },
+    { k: 'devContact', label: 'بيانات التواصل الصغيرة (بريد · هاتف) (اختياري)', value: s.devContact, placeholder: CFG.SUPERVISOR_EMAIL + ' · ' + CFG.SUPERVISOR_PHONE },
     colorField('color', 'اللون الأساسي', s.color || '#0f766e'), colorField('color2', 'اللون الثانوي', s.color2 || '#f59e0b'),
     { k: 'logoFile', label: 'شعار المدرسة (صورة)', type: 'file' }
   ];
@@ -32,7 +34,7 @@ async function saveSchool(v, old) {
   const key = v.key.toUpperCase();
   if (live('schools').some(x => x.key === key && (!old || x.id !== old.id))) throw new Error('رمز المدرسة مستخدم');
   const logo = await readLogo(v.logoFile);
-  const rec = Object.assign({ deleted: false, sid: '' }, old || {}, { name: v.name, type: v.type || (old && old.type), gender: v.gender, key: old ? old.key : key, principalName: v.principalName, phone: v.phone, address: v.address, motto: v.motto, credit: (v.credit || '').trim(), color: v.color, color2: v.color2 });
+  const rec = Object.assign({ deleted: false, sid: '' }, old || {}, { name: v.name, devName: v.devName !== undefined ? v.devName : (old && old.devName) || '', devContact: v.devContact !== undefined ? v.devContact : (old && old.devContact) || '', type: v.type || (old && old.type), gender: v.gender, key: old ? old.key : key, principalName: v.principalName, phone: v.phone, address: v.address, motto: v.motto, credit: (v.credit || '').trim(), color: v.color, color2: v.color2 });
   if (logo) rec.logo = logo;
   if (!old) rec.id = 's' + uid().slice(0, 8);
   await saveRec('schools', rec);
@@ -133,7 +135,7 @@ reg('about', {
   title: 'حول التطبيق',
   render(m) {
     m.innerHTML = `<div class="card about"><div class="abig">🎓</div><h2>${esc(CFG.APP_NAME)}</h2><p>الإصدار ${esc(CFG.VERSION)}</p><p>نظام متابعة الطلبة في المدارس الابتدائية والمتوسطة والإعدادية: الحضور والغياب، الدرجات والشهادات، السلوك، التبليغات وبوابة أولياء الأمور، ويعمل دون إنترنت ويزامن عند الاتصال.</p>
-    <div class="credit"><b>بواسطة ${esc((state.cur && school() && school().credit) || CFG.DESIGNER)}</b><div class="fine">تصميم وتطوير: ${esc(CFG.SUPERVISOR)}</div><div class="fine" dir="ltr">${esc(CFG.SUPERVISOR_EMAIL)} · ${esc(CFG.SUPERVISOR_PHONE)}</div></div></div>`;
+    <div class="credit"><b>بواسطة ${esc((state.cur && school() && school().credit) || CFG.DESIGNER)}</b><div class="fine">${devHtml(state.cur && school())}</div></div></div>`;
   }
 });
 
