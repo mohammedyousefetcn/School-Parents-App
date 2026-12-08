@@ -1,0 +1,11 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>مولّد مفاتيح VAPID</title>
+<style>body{font-family:Tahoma,sans-serif;max-width:640px;margin:30px auto;padding:0 16px}code{display:block;background:#f1f5f9;padding:10px;border-radius:8px;word-break:break-all;direction:ltr;text-align:left;margin:4px 0 14px}button{padding:10px 18px;font-size:16px}</style></head><body>
+<h2>مولّد مفاتيح VAPID للإشعارات</h2><p>اضغط الزر، ثم انسخ القيم: العام إلى <b>Code.gs</b> (VAPID_PUBLIC) وإلى Worker، والخاص إلى Worker فقط ولا تشاركه.</p>
+<button onclick="gen()">توليد مفاتيح جديدة</button>
+<h4>VAPID_PUBLIC</h4><code id="pub">—</code><h4>VAPID_PRIVATE (سري)</h4><code id="prv">—</code>
+<script>
+const b=x=>btoa(String.fromCharCode(...new Uint8Array(x))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+async function gen(){const k=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign']);
+const j=await crypto.subtle.exportKey('jwk',k.privateKey);const raw=await crypto.subtle.exportKey('raw',k.publicKey);
+document.getElementById('pub').textContent=b(raw);document.getElementById('prv').textContent=j.d;}
+</script></body></html>
