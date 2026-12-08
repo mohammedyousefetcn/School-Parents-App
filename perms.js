@@ -45,5 +45,15 @@ function mySections() {
   const u = me(), ids = new Set(live('assign').filter(a => a.userId === u.id).map(a => a.sectionId));
   return all.filter(s => ids.has(s.id) || s.mentorId === u.id);
 }
-const roleName = r => ROLE[r] || r;
+/* مسمّى الدور يتبع نوع المدرسة وجنسها: ابتدائية «معلم/معلمة»، وغيرها «مدرس/مدرسة» */
+const ROLE_FORMS = { principal: ['مدير', 'مديرة'], assistant: ['معاون', 'معاونة'], counselor: ['مرشد تربوي', 'مرشدة تربوية'], mentor: ['مربّي الصف', 'مربّية الصف'] };
+const roleName = (r, sc) => {
+  if (sc === undefined) { try { sc = typeof school === 'function' ? school() : null; } catch (e) { sc = null; } }
+  if (!sc || !(r in ROLE_FORMS) && r !== 'teacher') return ROLE[r] || r;
+  const f = r === 'teacher' ? (sc.type === 'primary' ? ['معلم', 'معلمة'] : ['مدرس', 'مدرسة']) : ROLE_FORMS[r];
+  if (sc.gender === 'boys') return f[0];
+  if (sc.gender === 'girls') return f[1];
+  const m = f[0].split(' '), fm = f[1].split(' ');
+  return (m[0] + '/ة' + (m.length > 1 ? ' ' + m.slice(1).join(' ') : '')).replace('مربّي/ة', 'مربّي/ة');
+};
 const permLabel = a => (ACTIONS.find(x => x[0] === a) || [a, a])[1];
