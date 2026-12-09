@@ -38,9 +38,9 @@ reg('attendance', {
       const ap = $('#allP'); if (ap) ap.onclick = () => { A.clear(); L.clear(); draw(); };
       const aa = $('#allA'); if (aa) aa.onclick = () => { stu.forEach(s => { A.add(s.id); L.delete(s.id); }); draw(); };
       const markPresent = code => { const s = findStudentByCode(code); if (!s) { beep(false); return toast('رمز غير معروف: ' + code, true); } if (s.sectionId !== sid) { beep(false); return toast(s.name + ' ليس من هذه الشعبة', true); } A.delete(s.id); L.delete(s.id); beep(true); repaint(s.id); toast('حضر: ' + s.name); };
-      $('#scanB').onclick = () => { scanMode = !scanMode; if (scanMode) { stu.forEach(s => { if (!L.has(s.id)) A.add(s.id); }); L.clear(); } Scan.handler = scanMode ? markPresent : null; draw(); };
-      $('#camB').onclick = () => cameraScan(markPresent);
-      if (scanMode) { const si = $('#scanIn'); bindScanInput(si, markPresent); si.focus(); }
+      const scB = $('#scanB'); if (scB) scB.onclick = () => { scanMode = !scanMode; if (scanMode) { stu.forEach(s => { if (!L.has(s.id)) A.add(s.id); }); L.clear(); } Scan.handler = scanMode ? markPresent : null; draw(); };
+      const cmB = $('#camB'); if (cmB) cmB.onclick = () => cameraScan(markPresent);
+      if (scanMode) { const si = $('#scanIn'); if (si) { bindScanInput(si, markPresent); si.focus(); } }
       const sv = $('#saveA'); if (sv) sv.onclick = async () => {
         const subjectId = per ? $('#aSub').value : ''; if (per && !subjectId) return toast('اختر المادة', true);
         const r = { id: attId(sid, date, per), sectionId: sid, date, period: per, subjectId, userId: me().id, absent: [...A], late: [...L], total: stu.length, takenAt: Date.now() };

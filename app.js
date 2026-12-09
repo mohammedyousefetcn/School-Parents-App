@@ -147,7 +147,7 @@ function setupForm() {
 /* ---------- الإقلاع ---------- */
 async function boot() {
   await openDB(); await loadAll();
-  if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => { });
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') { const had = !!navigator.serviceWorker.controller; navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !window._rl) { window._rl = 1; location.reload(); } }); navigator.serviceWorker.register('sw.js').catch(() => { }); }
   if (state.user && state.token) { renderShell(); render(); syncNow(); } else if (state.user) { renderLogin(); } else renderLogin();
   window.__ready = true;
 }

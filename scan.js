@@ -20,7 +20,7 @@ async function nfcScan(onSerial, onState) {
   try {
     await r.scan({ signal: ctl.signal }); onState && onState('جارٍ الانتظار… قرّب البطاقة من ظهر الهاتف');
     r.onreading = ev => { const sn = nfcNorm(ev.serialNumber); if (sn) { onSerial(sn); ctl.abort(); onState && onState(''); } };
-    r.onreadingerror = () => onState && onState('تعذّرت قراءة هذه البطاقة، جرّب بطاقة أخرى أو أدخل الرمز يدوياً');
+    r.onreadingerror = () => onState && onState('لم يتمكن المتصفح من قراءة هذه البطاقة (شريحة البطاقة الوطنية محمية وقد لا يلتقطها Chrome). استخدم بطاقة المدرسة أو أدخل الرمز يدوياً');
   } catch (e) { onState && onState(e && e.name === 'NotAllowedError' ? 'لم يُسمح باستخدام NFC (فعّله من إعدادات الهاتف وصلاحيات المتصفح)' : 'تعذّر تشغيل NFC على هذا الجهاز'); }
 }
 function nfcButton(onSerial) {
