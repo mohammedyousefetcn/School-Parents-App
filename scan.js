@@ -10,7 +10,26 @@ document.addEventListener('keydown', e => {
 }, true);
 /** حقل مسح مرئي (للقارئات): ينفّذ المعالج عند Enter */
 function scanInputHtml(id) { return `<input id="${id}" data-scan="1" class="scanin" placeholder="امسح البطاقة أو الباركود هنا ثم Enter" autocomplete="off" dir="ltr">`; }
-function bindScanInput(el, fn) { el.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); const v = el.value.trim(); el.value = ''; if (v) fn(v); } }); }
+/* Web NFC (Chrome على أندرويد، يتطلب HTTPS): يقرأ الرقم التسلسلي للبطاقة/الشريحة المتوافقة مع NDEF */
+const nfcSupported = () => 'NDEFReader' in window;
+const nfcNorm = x => String(x || '').replace(/[^0-9a-fA-F]/g, '').toUpperCase();
+let _nfcCtl = null;
+async function nfcScan(onSerial, onState) {
+  try { if (_nfcCtl) _nfcCtl.abort(); } catch (e) { }
+  const ctl = _nfcCtl = new AbortController(), r = new NDEFReader();
+  try {
+    await r.scan({ signal: ctl.signal }); onState && onState('جارٍ الانتظار… قرّب البطاقة من ظهر الهاتف');
+    r.onreading = ev => { const sn = nfcNorm(ev.serialNumber); if (sn) { onSerial(sn); ctl.abort(); onState && onState(''); } };
+    r.onreadingerror = () => onState && onState('تعذّرت قراءة هذه البطاقة، جرّب بطاقة أخرى أو أدخل الرمز يدوياً');
+  } catch (e) { onState && onState(e && e.name === 'NotAllowedError' ? 'لم يُسمح باستخدام NFC (فعّله من إعدادات الهاتف وصلاحيات المتصفح)' : 'تعذّر تشغيل NFC على هذا الجهاز'); }
+}
+function nfcButton(onSerial) {
+  if (!nfcSupported()) return null;
+  const w = document.createElement('div'), b = document.createElement('button'), m = document.createElement('small');
+  b.type = 'button'; b.className = 'btn ghost sm'; b.textContent = '📡 مسح بطاقة NFC'; m.className = 'muted'; m.style.marginInlineStart = '8px';
+  b.onclick = () => nfcScan(onSerial, t => { m.textContent = t; }); w.append(b, m); return w;
+}
+function bindScanInput(el, fn) { const nb = nfcButton(v => fn(v)); if (nb && el.parentNode) el.parentNode.insertBefore(nb, el.nextSibling);  el.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); const v = el.value.trim(); el.value = ''; if (v) fn(v); } }); }
 function beep(ok) { try { const a = new (window.AudioContext || window.webkitAudioContext)(), o = a.createOscillator(), g = a.createGain(); o.frequency.value = ok ? 880 : 220; g.gain.value = .08; o.connect(g); g.connect(a.destination); o.start(); setTimeout(() => { o.stop(); a.close(); }, ok ? 90 : 250); } catch (e) { } }
 function findStudentByCode(code) {
   code = String(code).trim(); const lc = code.toLowerCase();

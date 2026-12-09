@@ -109,7 +109,7 @@ pg('p-account', 'حسابي', (b, s) => {
   <div class="card"><h2>تغيير كلمة المرور</h2><form id="ppf"><label class="f">كلمة المرور الحالية<input id="pop" type="password" autocomplete="current-password" required></label><label class="f">كلمة المرور الجديدة (6 أحرف فأكثر)<input id="pnp" type="password" autocomplete="new-password" required></label><button class="btn">تغيير</button></form></div>
   <div class="card"><h2>إضافة طالب/ة آخر بنفس الحساب</h2><p class="muted">اختر مدرسته (قد تكون مدرسة أخرى) وأدخل بياناته، وسيظهر بجانب أبنائك ويمكنك التنقل بينهم.</p>
   <form id="pak">${kidFieldsHtml('q')}<button class="btn">إضافة</button></form></div>`;
-  loadPublicSchools($('#qsch', b));
+  loadPublicSchools($('#qsch', b)); bindKidNfc('q', b);
   const done = async (res, msg) => { if (!res.ok) throw new Error(res.error || 'تعذّر الحفظ'); await applyLogin(res); toast(msg); };
   $('#prf', b).onsubmit = async e => { e.preventDefault(); try { await done(await api('parentProfile', { name: $('#prn', b).value, contact: normPhone($('#prc', b).value) }), 'تم الحفظ'); } catch (er) { toast(er.message, true); } };
   $('#ppf', b).onsubmit = async e => { e.preventDefault(); try { await done(await api('parentProfile', { oldPassword: $('#pop', b).value, newPassword: $('#pnp', b).value }), 'تم تغيير كلمة المرور'); $('#ppf', b).reset(); } catch (er) { toast(er.message, true); } };

@@ -338,7 +338,8 @@ function findStudentByNat_(nat, name, proof, schoolId) {
     });
   });
   if (!found) return { err: nameBad ? 'الاسم لا يطابق قوائم المدرسة لهذا الرقم' : 'لم نجد طالباً بهذا الرقم في المدرسة المختارة. تأكد من الرقم أو راجع المدرسة' };
-  var okCode = String(found.st.code || '').trim().toUpperCase() === proofS.toUpperCase();
+  var hx = function (x) { return String(x || '').replace(/[^0-9a-fA-F]/g, '').toUpperCase(); };
+  var okCode = String(found.st.code || '').trim().toUpperCase() === proofS.toUpperCase() || (hx(found.st.cardCode).length >= 6 && hx(found.st.cardCode) === hx(proofS));
   var ph = (found.st.phones || []).map(last10_).filter(Boolean);
   var okPhone = ph.length && /^[0-9٠-٩+\s]+$/.test(proofS) && ph.indexOf(last10_(proofS)) >= 0;
   if (!okCode && !okPhone) return { err: 'رمز الطالب أو الهاتف غير مطابق لما في المدرسة' };
