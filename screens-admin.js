@@ -15,6 +15,7 @@ function schoolFields(s, isNew) {
   ];
   const f = [
     { k: 'name', label: 'اسم المدرسة', value: s.name, req: 1 },
+    { k: 'nameEn', label: 'اسم المدرسة بالإنكليزية (للهويات)', value: s.nameEn },
     { k: 'type', label: 'نوع المدرسة', type: 'select', value: s.type || 'primary', options: Object.entries(SCHOOL_TYPES) },
     { k: 'gender', label: 'الجنس', type: 'select', value: s.gender || 'mixed', options: Object.entries(GENDERS) },
     { k: 'key', label: 'رمز المدرسة (2–4 أحرف إنكليزية/أرقام، يدخل في رموز التفعيل)', value: s.key, req: 1, hint: isNew ? 'لا يمكن تغييره لاحقاً' : '' },
@@ -34,7 +35,7 @@ async function saveSchool(v, old) {
   const key = v.key.toUpperCase();
   if (live('schools').some(x => x.key === key && (!old || x.id !== old.id))) throw new Error('رمز المدرسة مستخدم');
   const logo = await readLogo(v.logoFile);
-  const rec = Object.assign({ deleted: false, sid: '' }, old || {}, { name: v.name, devName: v.devName !== undefined ? v.devName : (old && old.devName) || '', devContact: v.devContact !== undefined ? v.devContact : (old && old.devContact) || '', type: v.type || (old && old.type), gender: v.gender, key: old ? old.key : key, principalName: v.principalName, phone: v.phone, address: v.address, motto: v.motto, credit: (v.credit || '').trim(), color: v.color, color2: v.color2 });
+  const rec = Object.assign({ deleted: false, sid: '' }, old || {}, { name: v.name, nameEn: v.nameEn !== undefined ? v.nameEn : (old && old.nameEn) || '', devName: v.devName !== undefined ? v.devName : (old && old.devName) || '', devContact: v.devContact !== undefined ? v.devContact : (old && old.devContact) || '', type: v.type || (old && old.type), gender: v.gender, key: old ? old.key : key, principalName: v.principalName, phone: v.phone, address: v.address, motto: v.motto, credit: (v.credit || '').trim(), color: v.color, color2: v.color2 });
   if (logo) rec.logo = logo;
   if (!old) rec.id = 's' + uid().slice(0, 8);
   await saveRec('schools', rec);
